@@ -52,14 +52,16 @@ function S.tick()
   return t[1]
 end
 
--- Bytes currently painted on the strip.
+-- Bytes currently painted on the strip: nibbles (channel/17) paired back into bytes; a lone
+-- padding nibble at the end is dropped.
 function S.screen()
-  local b = {}
+  local n, b = {}, {}
   for _, t in ipairs(S.textures) do
     if t.shown and t.color then
-      for i = 1, 3 do b[#b + 1] = math.floor(t.color[i] * 255 + 0.5) end
+      for i = 1, 3 do n[#n + 1] = math.floor(t.color[i] * 255 / 17 + 0.5) end
     end
   end
+  for i = 1, #n - 1, 2 do b[#b + 1] = n[i] * 16 + n[i + 1] end
   return b
 end
 

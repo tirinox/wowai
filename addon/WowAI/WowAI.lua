@@ -2,7 +2,7 @@
 local addonName, ns = ...
 local Codec = ns.Codec
 local bor = bit.bor
-local MAX_CELLS = 88
+local MAX_CELLS = 176 -- ceil(2 * (6 + 255) / 3) = 174 cells for the longest frame, rounded up
 
 local seq = 0
 local cur = { seq = 0, flags = Codec.HEARTBEAT, payload = "" } -- frame on screen, without the editbox bit

@@ -37,9 +37,12 @@ test("frame bytes for 'hi'", function()
   eq(table.concat(f, ","), table.concat({ 0x57, 0x41, 1, 0, 2, 0x68, 0x69, 0xF1 }, ","))
 end)
 
-test("cells pad with zeros", function()
+test("cells are nibbles * 17, padded with zeros", function()
+  -- 57 41 01 00 02 68 69 F1 -> 16 nibbles -> 6 cells
   local c = C.cells(C.frame(1, 0, "hi"))
-  eq(#c, 3); eq(c[3][1], 0x69); eq(c[3][2], 0xF1); eq(c[3][3], 0)
+  eq(#c, 6)
+  eq(table.concat(c[1], ","), "85,119,68"); eq(table.concat(c[2], ","), "17,0,17")
+  eq(table.concat(c[5], ","), "102,153,255"); eq(table.concat(c[6], ","), "17,0,0")
 end)
 
 test("split 600 bytes into 3 parts, cap at 4", function()

@@ -1,4 +1,4 @@
-//! Probe: find the WoW window, save capture.png, print the first 16 cells at cell size 4 and 8 (PROTOCOL §1.4).
+//! Probe: find the WoW window, save capture.png (sRGB), locate and decode the strip (PROTOCOL §1.4).
 //! Usage: probe_capture [out_dir]   (read-only: never writes to the game folder or sends input)
 
 use wowai_lib::capture::{capture_rgb, find_wow_window};
@@ -20,14 +20,26 @@ fn main() {
     let path = out.join("capture.png");
     xcap::image::RgbImage::from_raw(iw as u32, ih as u32, rgb.clone()).unwrap().save(&path).unwrap();
     println!("saved:    {}", path.display());
-    for c in [4usize, 8] {
-        let cells: Vec<String> = (0..16)
-            .map(|i| {
-                let (x, y) = (c / 2 + i * c, c / 2);
-                let o = (y * iw + x) * 3;
-                format!("{:02x}{:02x}{:02x}", rgb[o], rgb[o + 1], rgb[o + 2])
-            })
-            .collect();
-        println!("cell {c}:   {}", cells.join(" "));
+    #[cfg(feature = "core")]
+    match wowai_core::protocol::find_strip(&rgb, iw, ih) {
+        Some((cell, top, f)) => {
+            let cells: Vec<String> = (0..8)
+                .map(|i| {
+                    let o = ((top + cell / 2) * iw + cell / 2 + i * cell) * 3;
+                    format!("{:02x}{:02x}{:02x}", rgb[o], rgb[o + 1], rgb[o + 2])
+                })
+                .collect();
+            println!("strip:    cell {cell} px, top row {top}, first cells {}", cells.join(" "));
+            println!(
+                "frame:    seq {} flags 0x{:02x} heartbeat {} editbox {} len {}",
+                f.seq, f.flags, f.heartbeat(), f.editbox_open(), f.payload.len()
+            );
+            if !f.payload.is_empty() {
+                println!("payload:  {:?}", String::from_utf8_lossy(&f.payload));
+            }
+        }
+        None => println!("strip:    not found in the top {} rows", wowai_core::protocol::SCAN_ROWS.min(ih)),
     }
+    #[cfg(not(feature = "core"))]
+    println!("strip:    (build with the core feature to decode)");
 }

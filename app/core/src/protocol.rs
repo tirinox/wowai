@@ -1,5 +1,8 @@
 //! Pixel frame codec per PROTOCOL.md §1. Byte layout:
 //! `"WA" seq flags len payload[len] crc8(seq,flags,len,payload)`.
+//! On screen every byte is two nibbles and every cell carries three nibbles (one per channel,
+//! value `n * 17`), so colour-managed capture (macOS P3 → sRGB round trip) can be off by ±8
+//! and still decode.
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -10,6 +13,13 @@ const FLAG_HEARTBEAT: u8 = 1 << 4;
 const FLAG_MORE: u8 = 1 << 5;
 const FLAG_RESERVED: u8 = 0b1100_0000;
 const MAX_PARTS: usize = 4;
+/// Nibble step on screen: channel value = nibble * 17, decoded with ±8 tolerance.
+pub const NIBBLE_STEP: u8 = 17;
+/// Longest frame is 6 + 255 bytes = 522 nibbles = 174 cells; the addon allocates 176.
+pub const MAX_CELLS: usize = 176;
+/// The strip may sit below the top edge (macOS puts UIParent under the notch); the decoder
+/// scans this many physical rows down for it.
+pub const SCAN_ROWS: usize = 160;
 
 /// CRC-8/ATM: poly 0x07, init 0, no reflection, no xorout.
 pub fn crc8(data: &[u8]) -> u8 {
@@ -126,35 +136,77 @@ pub fn decode(bytes: &[u8]) -> Result<Frame, DecodeError> {
     Ok(Frame { seq: bytes[2], flags: bytes[3], payload: bytes[5..5 + len].to_vec() })
 }
 
-/// Reads the strip from a tightly packed RGB8 image (top-left = strip origin).
-/// Tries cell size 4 then 8 (PROTOCOL §1.4); the first size that yields a valid frame wins.
-pub fn read_strip(rgb: &[u8], width: usize, height: usize) -> Option<Frame> {
-    [4usize, 8].into_iter().find_map(|cell| {
-        let y = cell / 2;
-        if y >= height || rgb.len() < width * height * 3 {
-            return None;
-        }
-        let cell_bytes = |i: usize| -> Option<[u8; 3]> {
-            let x = cell / 2 + i * cell;
-            if x >= width {
-                return None;
+/// Frame bytes → cell colours, as the addon paints them: two nibbles per byte, three per cell,
+/// last cell padded with zeros.
+pub fn cells(bytes: &[u8]) -> Vec<[u8; 3]> {
+    let nibbles: Vec<u8> = bytes.iter().flat_map(|b| [b >> 4, b & 15]).collect();
+    nibbles
+        .chunks(3)
+        .map(|c| [c[0], *c.get(1).unwrap_or(&0), *c.get(2).unwrap_or(&0)].map(|n| n * NIBBLE_STEP))
+        .collect()
+}
+
+fn nibble(v: u8) -> u8 {
+    ((v as u16 + NIBBLE_STEP as u16 / 2) / NIBBLE_STEP as u16).min(15) as u8
+}
+
+/// Reads the strip from a tightly packed RGB8 image whose left edge is the strip's left edge.
+/// Tries cell size 4 then 8 (PROTOCOL §1.4) and every vertical offset up to `SCAN_ROWS`;
+/// returns `(cell, top_row, frame)` for the first valid frame.
+pub fn find_strip(rgb: &[u8], width: usize, height: usize) -> Option<(usize, usize, Frame)> {
+    if rgb.len() < width * height * 3 {
+        return None;
+    }
+    for cell in [4usize, 8] {
+        for top in 0..height.min(SCAN_ROWS).saturating_sub(cell - 1) {
+            let y = top + cell / 2;
+            let cell_nibbles = |i: usize| -> Option<[u8; 3]> {
+                let x = cell / 2 + i * cell;
+                if x >= width {
+                    return None;
+                }
+                let p = (y * width + x) * 3;
+                Some([nibble(rgb[p]), nibble(rgb[p + 1]), nibble(rgb[p + 2])])
+            };
+            // Magic "WA" = nibbles 5 7 4 1: cell 0 and the first nibble of cell 1.
+            let Some(c0) = cell_nibbles(0) else { break };
+            if c0 != [5, 7, 4] {
+                continue;
             }
-            let p = (y * width + x) * 3;
-            Some([rgb[p], rgb[p + 1], rgb[p + 2]])
-        };
-        let mut bytes: Vec<u8> = Vec::with_capacity(264);
-        for i in 0..2 {
-            bytes.extend(cell_bytes(i)?);
+            let Some(c1) = cell_nibbles(1) else { break };
+            if c1[0] != 1 {
+                continue;
+            }
+            let mut nib: Vec<u8> = Vec::with_capacity(MAX_CELLS * 3);
+            nib.extend(c0);
+            nib.extend(c1);
+            let read_to = |nib: &mut Vec<u8>, n_cells: usize| -> Option<()> {
+                for i in nib.len() / 3..n_cells {
+                    nib.extend(cell_nibbles(i)?);
+                }
+                Some(())
+            };
+            // len is byte 4 = nibbles 8,9 → need cells 2 and 3.
+            if read_to(&mut nib, 4).is_none() {
+                break;
+            }
+            let len = (nib[8] << 4 | nib[9]) as usize;
+            let total_cells = (2 * (6 + len)).div_ceil(3);
+            if read_to(&mut nib, total_cells).is_none() {
+                break;
+            }
+            let bytes: Vec<u8> = nib.chunks(2).map(|p| p[0] << 4 | *p.get(1).unwrap_or(&0)).collect();
+            if let Ok(frame) = decode(&bytes) {
+                return Some((cell, top, frame));
+            }
         }
-        if bytes[..2] != MAGIC {
-            return None;
-        }
-        let total = 6 + bytes[4] as usize;
-        for i in 2..total.div_ceil(3) {
-            bytes.extend(cell_bytes(i)?);
-        }
-        decode(&bytes).ok()
-    })
+    }
+    None
+}
+
+/// `find_strip` without the geometry.
+pub fn read_strip(rgb: &[u8], width: usize, height: usize) -> Option<Frame> {
+    find_strip(rgb, width, height).map(|(_, _, f)| f)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -274,16 +326,14 @@ mod tests {
         Frame { seq, flags, payload: p.as_bytes().to_vec() }
     }
 
-    /// Paints a frame as a strip `cell` px per cell, `rows` px tall, `extra` junk px to the right.
-    fn paint(frame: &Frame, cell: usize, rows: usize, extra: usize) -> (Vec<u8>, usize) {
-        let mut bytes = encode(frame);
-        while !bytes.len().is_multiple_of(3) {
-            bytes.push(0);
-        }
-        let w = bytes.len() / 3 * cell + extra;
+    /// Paints a frame as a strip `cell` px per cell starting `top` rows down in an image
+    /// `rows` px tall, `extra` junk px to the right.
+    fn paint(frame: &Frame, cell: usize, top: usize, rows: usize, extra: usize) -> (Vec<u8>, usize) {
+        let cells = cells(&encode(frame));
+        let w = cells.len() * cell + extra;
         let mut img = vec![0x11u8; w * rows * 3];
-        for y in 0..rows {
-            for (i, c) in bytes.chunks(3).enumerate() {
+        for y in top..(top + cell).min(rows) {
+            for (i, c) in cells.iter().enumerate() {
                 for x in i * cell..(i + 1) * cell {
                     img[(y * w + x) * 3..][..3].copy_from_slice(c);
                 }
@@ -320,21 +370,52 @@ mod tests {
     }
 
     #[test]
-    fn strip_both_cell_sizes() {
+    fn cells_are_nibbles() {
+        // "WA" seq=1 flags=0x10 len=0 crc=0x3c → 5 7 4 1 0 1 1 0 0 0 3 c
+        let c = cells(&encode(&f(1, FLAG_HEARTBEAT, "")));
+        assert_eq!(c, vec![[85, 119, 68], [17, 0, 17], [17, 0, 0], [0, 51, 204]]);
+        assert_eq!(cells(&[0xff]), vec![[255, 255, 0]]);
+        assert_eq!(nibble(0), 0);
+        assert_eq!(nibble(8), 0);
+        assert_eq!(nibble(9), 1);
+        assert_eq!(nibble(255), 15);
+        assert_eq!(nibble(247), 15);
+    }
+
+    #[test]
+    fn strip_both_cell_sizes_and_offsets() {
         let fr = f(200, 1, "ctx: TBC 2.5.6 | Mage 64 Troll | Nagrand/Halaa | target: -\nгде фармить?");
         for cell in [4, 8] {
-            let (img, w) = paint(&fr, cell, cell, 13);
-            assert_eq!(read_strip(&img, w, cell), Some(fr.clone()), "cell {cell}");
+            for top in [0, 1, 64, SCAN_ROWS - cell] {
+                let (img, w) = paint(&fr, cell, top, SCAN_ROWS, 13);
+                let (c, t, f) = find_strip(&img, w, SCAN_ROWS).expect("found");
+                // The first centre row inside the strip wins, so `t` is within half a cell of `top`.
+                assert!(c == cell && f == fr && t <= top && top < t + cell, "cell {cell} top {top}: got {c} {t}");
+            }
         }
         let hb = f(9, FLAG_HEARTBEAT, "");
-        let (img, w) = paint(&hb, 8, 8, 0);
+        let (img, w) = paint(&hb, 8, 0, 8, 0);
         assert_eq!(read_strip(&img, w, 8), Some(hb));
-        // No strip, too narrow, too short.
-        assert_eq!(read_strip(&vec![0x57; 300 * 8 * 3], 300, 8), None);
-        let (img, w) = paint(&fr, 4, 4, 0);
+        // Below the scan range, no strip, too narrow, too short.
+        let (img, w) = paint(&fr, 4, SCAN_ROWS, SCAN_ROWS + 4, 0);
+        assert_eq!(read_strip(&img, w, SCAN_ROWS + 4), None);
+        assert_eq!(read_strip(&vec![85; 300 * 8 * 3], 300, 8), None);
+        let (img, w) = paint(&fr, 4, 0, 4, 0);
         let crop: Vec<u8> = img.chunks(w * 3).flat_map(|r| r[..(w - 4) * 3].to_vec()).collect();
         assert_eq!(read_strip(&crop, w - 4, 4), None);
         assert_eq!(read_strip(&[], 0, 0), None);
+    }
+
+    #[test]
+    fn strip_survives_colour_noise() {
+        // Every channel off by up to ±8 (what a P3→sRGB round trip leaves) still decodes.
+        let fr = f(3, 2 | FLAG_MORE, &"x".repeat(255));
+        let (mut img, w) = paint(&fr, 4, 2, 8, 0);
+        for (i, v) in img.iter_mut().enumerate() {
+            let d = (i % 17) as i16 - 8;
+            *v = (*v as i16 + d).clamp(0, 255) as u8;
+        }
+        assert_eq!(read_strip(&img, w, 8), Some(fr));
     }
 
     #[test]

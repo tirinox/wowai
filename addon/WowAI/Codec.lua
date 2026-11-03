@@ -1,6 +1,6 @@
 -- Pure frame codec, see PROTOCOL.md §1. No WoW API calls here except the `bit` library.
 local _, ns = ...
-local band, bxor, lshift = bit.band, bit.bxor, bit.lshift
+local band, bxor, lshift, rshift = bit.band, bit.bxor, bit.lshift, bit.rshift
 
 local C = {
   CONT = 0x20, HEARTBEAT = 0x10, EDITBOX = 0x08,
@@ -43,10 +43,18 @@ function C.split(msg)
   return parts
 end
 
+-- One cell = three nibbles (one per channel, value n*17), so a colour error of ±8 per channel
+-- (macOS colour management) still decodes. Two cells carry three bytes.
+C.NIBBLE_STEP = 17
 function C.cells(bytes)
+  local n = {}
+  for i = 1, #bytes do
+    n[#n + 1] = rshift(bytes[i], 4)
+    n[#n + 1] = band(bytes[i], 15)
+  end
   local cells = {}
-  for i = 1, #bytes, 3 do
-    cells[#cells + 1] = { bytes[i], bytes[i + 1] or 0, bytes[i + 2] or 0 }
+  for i = 1, #n, 3 do
+    cells[#cells + 1] = { n[i] * 17, (n[i + 1] or 0) * 17, (n[i + 2] or 0) * 17 }
   end
   return cells
 end

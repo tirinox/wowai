@@ -24,6 +24,11 @@ arboard = "=3.7.0"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 
+# Same versions xcap pulls in; used to redo the window grab through an sRGB bitmap context.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-graphics = "=0.3.2"
+objc2-core-foundation = "=0.3.2"
+
 [lib]
 # Separate lib name: same-named lib+bin collide on Windows (pdb). Probes in src/bin use it.
 name = "wowai_lib"
