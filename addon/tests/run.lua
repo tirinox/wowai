@@ -7,6 +7,9 @@ for _, f in ipairs({ "Codec.lua", "WowAI.lua" }) do
 end
 local C = ns.Codec
 local strip = S.frames[1]
+local status, input, keyBtn = WowAIStatus, WowAIInput, WowAIKey
+local function press() keyBtn:Click() end
+local function tickUi(dt) status.scripts.OnUpdate(status, dt) end
 local slash = function(cmd, msg, editBox) SlashCmdList[cmd](msg, editBox) end
 local function editBox(chatType) return { GetAttribute = function(_, k) return k == "chatType" and chatType or nil end } end
 
@@ -81,16 +84,81 @@ test("/ai loud persists mode, /ai quiet restores", function()
   assert(S.chat[#S.chat]:find("quiet") or S.chat[#S.chat - 1]:find("quiet"), "help shows mode")
 end)
 
-test("/ai quiet question: ctx + text, channel 0, then heartbeat", function()
+test("/ai quiet question: ctx + text, channel 0, then heartbeat; indicator sending -> sent", function()
   S.target = "Clefthoof Bull"
   slash("WOWAI", "where is Halaa?", editBox("PARTY"))
   local f = onScreen()
   eq(f.seq, 1); eq(f.flags, 0)
   eq(f.payload, "ctx: TBC 2.5.6 | Mage 64 Troll | Nagrand/Halaa | target: Clefthoof Bull | name: Tirinox\nwhere is Halaa?")
+  assert(status.shown, "indicator shown while sending")
   eq(S.tick(), 3.0, "last part held 3 s")
   f = onScreen()
   eq(f.seq, 1); eq(f.flags, 0x10); eq(f.payload, "")
   eq(#S.timers, 0)
+end)
+
+test("indicator: sent -> ack (key press) -> thinking; timeouts report in chat", function()
+  tickUi(0.1)
+  assert(status.shown, "waiting for companion")
+  press() -- companion ack: focuses the box and moves to thinking
+  assert(S.focus == input, "box focused for a paste")
+  eq(S.tick(), 0.5, "focus released after 0.5 s if nothing came")
+  assert(S.focus == nil, "focus released")
+  tickUi(130)
+  assert(S.chat[#S.chat]:find("no answer"), "reply timeout reported: " .. S.chat[#S.chat])
+  tickUi(5)
+  assert(not status.shown, "hidden after error")
+  -- no ack at all
+  slash("WOWAI", "ping")
+  S.tick()
+  tickUi(6)
+  assert(S.chat[#S.chat]:find("not responding"), "ack timeout reported")
+  tickUi(5)
+  assert(not status.shown)
+end)
+
+test("key focuses, paste P + 2 lines sends first (PARTY) at once, key sends second, box cleared", function()
+  S.group = true
+  press() -- focus
+  assert(S.focus == input)
+  S.paste(input, "P\nfirst line\nsecond line\n")
+  eq(S.sent[#S.sent][1], "first line"); eq(S.sent[#S.sent][2], "PARTY")
+  eq(input:GetText(), ""); assert(S.focus == nil, "focus cleared right after the paste")
+  assert(status.shown, "answering 1/2 shown")
+  press()
+  eq(S.sent[#S.sent][1], "second line")
+  tickUi(0.1)
+  assert(not status.shown, "indicator hidden when done")
+  eq(S.tick(), 0.5) -- the focus timer from the first press: box stays empty and unfocused
+  eq(input:GetText(), ""); assert(S.focus == nil)
+  S.group = false
+end)
+
+test("paste: Q goes to local chat; junk without channel letter is dropped; timer clears a stale box", function()
+  local n = #S.chat
+  S.paste(input, "q\nquiet reply")
+  eq(S.chat[n + 1], "|cff33ff99[AI]|r quiet reply")
+  S.paste(input, "no letter here")
+  eq(#S.chat, n + 1); eq(input:GetText(), "")
+  press()
+  input.text = "junk nobody consumed"
+  eq(S.tick(), 0.5)
+  eq(input:GetText(), ""); assert(S.focus == nil, "stale text and focus dropped")
+end)
+
+test("/ai key rebinds; /аи alias; default binding set on login", function()
+  eq(SLASH_WOWAI2, "/аи"); eq(SLASH_WOWAIBANG2, "/аи!")
+  strip.scripts.OnEvent(strip, "PLAYER_LOGIN")
+  eq(S.bindings[strip][1], "SHIFT-F12"); eq(S.bindings[strip][2], "WowAIKey")
+  slash("WOWAI", "key ctrl-shift-f11")
+  eq(WowAIDB.key, "CTRL-SHIFT-F11"); eq(S.bindings[strip][1], "CTRL-SHIFT-F11")
+  S.combat = true
+  slash("WOWAI", "key SHIFT-F12")
+  eq(S.bindings[strip][1], "CTRL-SHIFT-F11", "not rebound in combat")
+  assert(S.chat[#S.chat]:find("after combat"))
+  S.combat = false
+  strip.scripts.OnEvent(strip, "PLAYER_REGEN_ENABLED")
+  eq(S.bindings[strip][1], "SHIFT-F12")
 end)
 
 test("/ai! uses editbox chatType once", function()
@@ -144,14 +212,15 @@ test("editbox open sets bit 3 and re-renders", function()
 end)
 
 test("/airesp Q prints locally", function()
-  local n = #S.chat
+  local n, m = #S.chat, #S.sent
   slash("WOWAIRESP", "Q hello there")
-  eq(S.chat[n + 1], "|cff33ff99[AI]|r hello there"); eq(#S.sent, 0)
+  eq(S.chat[n + 1], "|cff33ff99[AI]|r hello there"); eq(#S.sent, m)
 end)
 
 test("/airesp S and Y send", function()
+  local m = #S.sent
   slash("WOWAIRESP", "S hi"); slash("WOWAIRESP", "y loud hi")
-  eq(S.sent[1][2], "SAY"); eq(S.sent[2][1], "loud hi"); eq(S.sent[2][2], "YELL")
+  eq(S.sent[m + 1][2], "SAY"); eq(S.sent[m + 2][1], "loud hi"); eq(S.sent[m + 2][2], "YELL")
 end)
 
 test("/airesp P without group falls back to local print", function()

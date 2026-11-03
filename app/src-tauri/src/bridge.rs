@@ -139,8 +139,13 @@ mod imp {
         history::clear(path).map_err(err)
     }
 
-    /// Message -> LLM -> history entry -> `/airesp` lines. Returns (lines, delay_ms).
-    pub fn answer(cfg_path: &Path, hist_path: &Path, msg: &Msg) -> Result<(Vec<String>, u64), String> {
+    /// The addon's key binding from config (what `ack` and `send_reply` press).
+    pub fn delivery_key(cfg_path: &Path) -> String {
+        config::load(cfg_path).delivery.key
+    }
+
+    /// Message -> LLM -> history entry -> chat lines + paste payload. Returns (lines, payload, delay_ms).
+    pub fn answer(cfg_path: &Path, hist_path: &Path, msg: &Msg) -> Result<(Vec<String>, String, u64), String> {
         let cfg = config::load(cfg_path);
         let backend = cfg.backend(&config::load_api_key().unwrap_or_default());
         let system = prompt::system_prompt(&cfg.prompt_parts(), msg.ctx.as_ref());
@@ -168,7 +173,8 @@ mod imp {
         if d.echo_question && msg.channel != protocol::Channel::Quiet {
             parts.insert(0, format!("[AI] Q: {}", msg.text));
         }
-        Ok((parts.iter().map(|p| chat::airesp_line(msg.channel, p)).collect(), d.delay_ms))
+        let payload = chat::reply_payload(msg.channel, &parts);
+        Ok((parts, payload, d.delay_ms))
     }
 }
 
@@ -306,7 +312,11 @@ mod imp {
         Ok(())
     }
 
-    pub fn answer(_cfg_path: &Path, _hist_path: &Path, _msg: &Msg) -> Result<(Vec<String>, u64), String> {
+    pub fn delivery_key(_cfg_path: &Path) -> String {
+        "SHIFT-F12".into()
+    }
+
+    pub fn answer(_cfg_path: &Path, _hist_path: &Path, _msg: &Msg) -> Result<(Vec<String>, String, u64), String> {
         Err("wowai-core not compiled in (build with --features core)".into())
     }
 }

@@ -22,7 +22,9 @@ Probes (macOS asks the launching terminal for Screen Recording / Accessibility):
 ```sh
 cargo run -p wowai --bin probe_capture -- /tmp/out 60   # finds the WoW window, saves capture.png (sRGB), decodes the strip, waits 60 s for a /ai question
 cargo run -p wowai --bin probe_input -- TextEdit        # pastes a test line (pid or process name; WoW's process is "Wow")
-cargo run -p wowai --bin probe_input -- Wow "/airesp Q hi"  # quiet reply straight into the game
+cargo run -p wowai --bin probe_input -- 42728 "/airesp Q hi"             # manual one-line path (pid of the game)
+cargo run -p wowai --bin probe_input -- 42728 --ack SHIFT-F12             # press the addon key: indicator -> thinking
+cargo run -p wowai --bin probe_input -- 42728 --reply SHIFT-F12 Q "line 1" "line 2"  # v2 delivery: key, paste, key per line
 ```
 
 ## Feature flag `core`

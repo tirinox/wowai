@@ -172,7 +172,9 @@ body{padding:0}
           <select id="d-max"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div>
         <div class="field" style="flex:0 1 160px"><label for="d-len" data-i18n="prompt.len">Символов в сообщении</label><input id="d-len" type="number" value="120" min="40" max="250"></div>
         <div class="field" style="flex:0 1 160px"><label for="d-delay" data-i18n="prompt.delay">Задержка, мс</label><input id="d-delay" type="number" value="600" min="0" max="5000" step="100"></div>
+        <div class="field" style="flex:0 1 160px"><label for="d-key" data-i18n="prompt.key">Клавиша аддона</label><input id="d-key" type="text" value="SHIFT-F12" spellcheck="false"></div>
       </div>
+      <div class="hint" data-i18n-html="prompt.key_hint"></div>
       <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px">
         <input type="checkbox" id="echo" style="width:auto"> <span data-i18n="prompt.echo">Публиковать вопрос перед ответом в громком режиме</span>
       </label>

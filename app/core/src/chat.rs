@@ -1,9 +1,9 @@
-//! Turning an LLM answer into chat-sized `/airesp` lines (PROTOCOL §2).
+//! Turning an LLM answer into chat-sized lines and the paste payload (PROTOCOL §2).
 
 use crate::protocol::Channel;
 
-/// PROTOCOL §2: the edit box holds 255 bytes, `/airesp X ` takes 10.
-pub const CHAT_MAX_BYTES: usize = 245;
+/// SendChatMessage takes at most 255 bytes.
+pub const CHAT_MAX_BYTES: usize = 255;
 
 /// One chat message per non-empty line; long lines wrapped on words to `max_chars` chars
 /// and `CHAT_MAX_BYTES` bytes (never cutting a char); at most `max_messages` pieces.
@@ -50,9 +50,14 @@ fn clean(line: &str) -> String {
     l.replace("**", "").replace('`', "").trim().to_string()
 }
 
-/// `/airesp <C> <text>`, single line.
-pub fn airesp_line(channel: Channel, text: &str) -> String {
-    format!("/airesp {} {}", channel.letter(), text.replace(['\r', '\n'], " "))
+/// What gets pasted into the addon's input box: channel letter, then one line per message.
+pub fn reply_payload(channel: Channel, lines: &[String]) -> String {
+    let mut out = format!("{}\n", channel.letter());
+    for l in lines {
+        out.push_str(&l.replace(['\r', '\n'], " "));
+        out.push('\n');
+    }
+    out
 }
 
 #[cfg(test)]
@@ -73,7 +78,7 @@ mod tests {
         assert_eq!(parts, ["one two", "three", "four five"]);
         // A single word longer than the limit is hard-split.
         assert_eq!(split_reply("abcdefghij", 10, 4), ["abcd", "efgh", "ij"]);
-        // 200 Cyrillic chars = 400 bytes > 245: the byte cap wins over max_chars and no char is cut.
+        // 200 Cyrillic chars = 400 bytes > 255: the byte cap wins over max_chars and no char is cut.
         let long = "я".repeat(200);
         let parts = split_reply(&long, 10, 250);
         assert_eq!(parts.len(), 2);
@@ -82,8 +87,8 @@ mod tests {
     }
 
     #[test]
-    fn airesp() {
-        assert_eq!(airesp_line(Channel::Party, "a\nb\r\nc"), "/airesp P a b  c");
-        assert_eq!(airesp_line(Channel::Quiet, "hi"), "/airesp Q hi");
+    fn payload() {
+        assert_eq!(reply_payload(Channel::Party, &["a\nb".into(), "c".into()]), "P\na b\nc\n");
+        assert_eq!(reply_payload(Channel::Quiet, &[]), "Q\n");
     }
 }

@@ -55,6 +55,8 @@
   "prompt.max": "Max messages",
   "prompt.len": "Characters per message",
   "prompt.delay": "Delay, ms",
+  "prompt.key": "Addon key",
+  "prompt.key_hint": "Must match the addon (<code>/ai key SHIFT-F12</code>): the companion presses it to hand over the reply. Modifiers SHIFT, CTRL, ALT plus F1–F20 or a single letter.",
   "prompt.echo": "Post the question before the answer in loud mode",
   "prompt.mode_hint": "The addon starts in quiet mode: <code>/ai!</code> answers once into the channel, <code>/ai loud</code> changes the default.",
   "prompt.limits": "Limits",

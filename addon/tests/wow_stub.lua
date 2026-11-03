@@ -1,5 +1,6 @@
 -- Minimal WoW API for running the addon under stock Lua 5.3+.
-local S = { chat = {}, sent = {}, timers = {}, textures = {}, frames = {}, active = nil, raid = false, group = false }
+local S = { chat = {}, sent = {}, timers = {}, textures = {}, frames = {}, active = nil, raid = false, group = false,
+  bindings = {}, combat = false, locale = "enUS", focus = nil }
 
 bit = {
   band = function(a, b) return a & b end,
@@ -22,11 +23,33 @@ local function region()
   function r:RegisterEvent(e) self.events[e] = true end
   function r:SetColorTexture(cr, cg, cb, a) self.color = { cr, cg, cb, a } end
   function r:CreateTexture() local t = region(); S.textures[#S.textures + 1] = t; return t end
+  function r:CreateFontString() local t = region(); function t:SetText(x) self.text = x end; return t end
+  function r:SetAlpha(a) self.alpha = a end
+  -- EditBox
+  r.text = ""
+  function r:SetMultiLine() end
+  function r:SetAutoFocus() end
+  function r:SetMaxLetters() end
+  function r:SetFontObject() end
+  function r:EnableMouse() end
+  function r:SetText(t) self.text = t; if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self, false) end end
+  function r:GetText() return self.text end
+  function r:SetFocus() S.focus = self end
+  function r:ClearFocus() if S.focus == self then S.focus = nil end end
+  function r:HasFocus() return S.focus == self end
+  -- Button
+  function r:Click() self.scripts.OnClick(self, "LeftButton") end
   return r
 end
 
-function CreateFrame() local f = region(); S.frames[#S.frames + 1] = f; return f end
+function CreateFrame(_, name) local f = region(); S.frames[#S.frames + 1] = f; if name then _G[name] = f end; return f end
 UIParent = region()
+ChatFontNormal = {}
+function GetLocale() return S.locale end
+function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+function InCombatLockdown() return S.combat end
+function ClearOverrideBindings(owner) S.bindings[owner] = nil end
+function SetOverrideBindingClick(owner, _, key, button) S.bindings[owner] = { key, button } end
 function GetPhysicalScreenSize() return 2560, 1440 end
 SlashCmdList = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) S.chat[#S.chat + 1] = text end }
@@ -44,6 +67,12 @@ function UnitRace() return "Troll", "Troll", 8 end
 function GetZoneText() return "Nagrand" end
 function GetSubZoneText() return "Halaa" end
 function UnitName(unit) if unit == "player" then return "Tirinox" end return S.target end
+
+-- A user paste into an EditBox: text lands, OnTextChanged fires with userInput = true.
+function S.paste(box, text)
+  box.text = text
+  box.scripts.OnTextChanged(box, true)
+end
 
 -- Run the oldest pending timer; returns its delay.
 function S.tick()

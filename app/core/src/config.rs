@@ -22,11 +22,13 @@ pub struct Delivery {
     pub max_chars: usize,
     pub delay_ms: u64,
     pub echo_question: bool,
+    /// WoW binding the addon listens on (`/ai key`), e.g. `SHIFT-F12`; the companion presses it.
+    pub key: String,
 }
 
 impl Default for Delivery {
     fn default() -> Self {
-        Delivery { max_messages: 2, max_chars: 120, delay_ms: 600, echo_question: false }
+        Delivery { max_messages: 2, max_chars: 120, delay_ms: 600, echo_question: false, key: "SHIFT-F12".into() }
     }
 }
 

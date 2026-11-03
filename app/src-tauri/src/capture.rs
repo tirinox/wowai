@@ -153,26 +153,37 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
-/// Ask the LLM off the capture thread; paste into WoW only if the user enabled sending.
+/// Ack the question (addon shows "thinking…"), ask the LLM off the capture thread, paste the reply
+/// into WoW. Keystrokes only if the user enabled sending.
 fn deliver(app: AppHandle, msg: bridge::Msg, pid: u32) {
     std::thread::spawn(move || {
-        let (cfg, hist) = {
+        let (cfg, hist, send) = {
             let s = app.state::<Mutex<AppState>>();
             let s = s.lock().unwrap();
-            (s.config_path.clone(), s.history_path.clone())
+            (s.config_path.clone(), s.history_path.clone(), s.send_enabled)
         };
-        let result = bridge::answer(&cfg, &hist, &msg);
-        let send = app.state::<Mutex<AppState>>().lock().unwrap().send_enabled; // stage guard, default false
-        let sent = match &result {
-            Ok((lines, delay_ms)) if send => {
-                // PROTOCOL §2.1: don't paste while the player is typing. ponytail: 30 s cap, then give up.
-                for _ in 0..300 {
-                    if !app.state::<Mutex<AppState>>().lock().unwrap().status.editbox_open {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(100));
+        let key = bridge::delivery_key(&cfg);
+        // PROTOCOL §2.1: don't type while the player is typing. ponytail: 30 s cap, then give up.
+        let wait_for_closed_editbox = || {
+            for _ in 0..300 {
+                if !app.state::<Mutex<AppState>>().lock().unwrap().status.editbox_open {
+                    break;
                 }
-                input::send_reply(pid, lines, *delay_ms).map(|_| true)
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        };
+        if send {
+            wait_for_closed_editbox();
+            if let Err(e) = input::press_key(pid, &key) {
+                eprintln!("ack failed: {e}");
+            }
+        }
+        let result = bridge::answer(&cfg, &hist, &msg);
+        let send = send && app.state::<Mutex<AppState>>().lock().unwrap().send_enabled;
+        let sent = match &result {
+            Ok((lines, payload, delay_ms)) if send && !lines.is_empty() => {
+                wait_for_closed_editbox();
+                input::send_reply(pid, &key, payload, lines.len(), *delay_ms).map(|_| true)
             }
             Ok(_) => Ok(false),
             Err(e) => Err(e.clone()),
