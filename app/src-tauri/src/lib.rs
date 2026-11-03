@@ -2,6 +2,7 @@ pub mod bridge;
 pub mod capture;
 pub mod commands;
 pub mod input;
+pub mod overlay;
 
 use std::sync::Mutex;
 use tauri::Manager;

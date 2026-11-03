@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>WowAI overlay</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  #box {
+    margin: 0 auto; max-width: 540px; padding: 10px 14px; border-radius: 8px;
+    background: rgba(12, 10, 8, 0.82); border: 1px solid rgba(255, 209, 0, 0.35);
+    color: #f2e6c8; font: 15px/1.4 -apple-system, "Segoe UI", sans-serif;
+    opacity: 0; transition: opacity 0.6s;
+  }
+  #box.on { opacity: 1; }
+  #q { color: #9a9080; font-size: 13px; margin-bottom: 4px; }
+  #q b { color: #33ff99; font-weight: 600; }
+  #a p { margin: 0 0 4px; }
+  #a .err { color: #ff6b5b; }
+</style>
+</head>
+<body>
+<div id="box"><div id="q"></div><div id="a"></div></div>
+<script src="overlay.js"></script>
+</body>
+</html>

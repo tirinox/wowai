@@ -15,7 +15,7 @@ tauri-build = { version = "=2.7.4", features = [] }
 
 [dependencies]
 wowai-core = { path = "../core", optional = true }
-tauri = { version = "=2.12.5", features = [] }
+tauri = { version = "=2.12.5", features = ["macos-private-api"] } # transparent overlay window
 tauri-plugin-dialog = "=2.8.4"
 tauri-plugin-opener = "=2.7.2"
 xcap = "=0.9.8"

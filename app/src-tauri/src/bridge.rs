@@ -144,6 +144,10 @@ mod imp {
         config::load(cfg_path).delivery.key
     }
 
+    pub fn overlay_mode(cfg_path: &Path) -> bool {
+        config::load(cfg_path).delivery.mode == config::DeliveryMode::Overlay
+    }
+
     /// Message -> LLM -> history entry -> chat lines + paste payload. Returns (lines, payload, delay_ms).
     pub fn answer(cfg_path: &Path, hist_path: &Path, msg: &Msg) -> Result<(Vec<String>, String, u64), String> {
         let cfg = config::load(cfg_path);
@@ -241,7 +245,7 @@ mod imp {
             "codex_path": null,
             "role": "Ты помощник игрока World of Warcraft. Отвечаешь на вопросы о квестах, фарме, профессиях, тактиках боссов, классах и предметах. Если не уверен, так и скажи.",
             "tone": "Дружелюбный, по делу, без воды. Допустим лёгкий юмор в духе Азерота.",
-            "delivery": {"max_messages": 2, "max_chars": 120, "delay_ms": 600, "echo_question": false},
+            "delivery": {"mode": "Chat", "max_messages": 2, "max_chars": 120, "delay_ms": 600, "echo_question": false},
             "lang": "Ru",
             "history_limit": 6,
             "api_key": "sk-or-v1-example"
@@ -314,6 +318,10 @@ mod imp {
 
     pub fn delivery_key(_cfg_path: &Path) -> String {
         "SHIFT-F12".into()
+    }
+
+    pub fn overlay_mode(_cfg_path: &Path) -> bool {
+        false
     }
 
     pub fn answer(_cfg_path: &Path, _hist_path: &Path, _msg: &Msg) -> Result<(Vec<String>, String, u64), String> {

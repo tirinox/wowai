@@ -1,6 +1,6 @@
 //! Find the WoW window, grab it, feed the pixel strip to the decoder (PROTOCOL §1).
 
-use crate::{bridge, commands::AppState, input};
+use crate::{bridge, commands::AppState, input, overlay};
 use serde::Serialize;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -153,8 +153,8 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
-/// Ack the question (addon shows "thinking…"), ask the LLM off the capture thread, paste the reply
-/// into WoW. Keystrokes only if the user enabled sending.
+/// Ack the question (addon shows "thinking…"), ask the LLM off the capture thread, then either paste
+/// the reply into WoW chat or show it in the overlay window. Keystrokes only if the user enabled sending.
 fn deliver(app: AppHandle, msg: bridge::Msg, pid: u32) {
     std::thread::spawn(move || {
         let (cfg, hist, send) = {
@@ -180,8 +180,21 @@ fn deliver(app: AppHandle, msg: bridge::Msg, pid: u32) {
         }
         let result = bridge::answer(&cfg, &hist, &msg);
         let send = send && app.state::<Mutex<AppState>>().lock().unwrap().send_enabled;
+        let to_overlay = bridge::overlay_mode(&cfg);
+        if to_overlay {
+            let q = bridge::msg_json(&msg)["text"].as_str().unwrap_or_default().to_string();
+            match &result {
+                Ok((lines, ..)) => overlay::show(&app, &q, lines, None),
+                Err(e) => overlay::show(&app, &q, &[], Some(e)),
+            }
+        }
         let sent = match &result {
-            Ok((lines, payload, delay_ms)) if send && !lines.is_empty() => {
+            // Overlay: one key press, no paste; the addon reads it as "done" and hides its indicator.
+            _ if to_overlay && send => {
+                wait_for_closed_editbox();
+                input::press_key(pid, &key).and(result.as_ref().map(|_| false).map_err(Clone::clone))
+            }
+            Ok((lines, payload, delay_ms)) if send && !to_overlay && !lines.is_empty() => {
                 wait_for_closed_editbox();
                 input::send_reply(pid, &key, payload, lines.len(), *delay_ms).map(|_| true)
             }

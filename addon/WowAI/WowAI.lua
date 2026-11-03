@@ -203,7 +203,9 @@ end)
 local function onKey()
   if #queue > 0 then return sendNext() end
   -- Ack / focus request from the companion (may come while the last part is still on screen).
-  if state == "sending" or state == "sent" then setState("thinking", L.thinking, REPLY_TIMEOUT) end
+  -- While thinking it means the answer is ready: chat mode pastes next, overlay mode stops here.
+  if state == "thinking" then setState(nil)
+  elseif state == "sending" or state == "sent" then setState("thinking", L.thinking, REPLY_TIMEOUT) end
   input:SetFocus()
   C_Timer.After(0.5, function() input:SetText(""); input:ClearFocus() end)
 end

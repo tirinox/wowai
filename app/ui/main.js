@@ -38,7 +38,7 @@ function fillForm() {
   $('key').value = cfg.api_key ?? '';
   $('pr-role').value = cfg.role ?? ''; $('pr-tone').value = cfg.tone ?? '';
   $('d-max').value = d.max_messages ?? 2; $('d-len').value = d.max_chars ?? 120;
-  $('d-delay').value = d.delay_ms ?? 600; $('echo').checked = !!d.echo_question; $('d-key').value = d.key ?? 'SHIFT-F12';
+  $('d-delay').value = d.delay_ms ?? 600; $('echo').checked = !!d.echo_question; $('d-key').value = d.key ?? 'SHIFT-F12'; $('d-mode').value = d.mode ?? 'Chat';
   toggleBackend();
 }
 function collect() {
@@ -47,7 +47,7 @@ function collect() {
   cfg.preset = currentPreset()?.name ?? '';
   cfg.api_key = $('key').value;
   cfg.role = $('pr-role').value; cfg.tone = $('pr-tone').value;
-  cfg.delivery = { ...cfg.delivery, max_messages: +$('d-max').value, max_chars: +$('d-len').value, delay_ms: +$('d-delay').value, echo_question: $('echo').checked, key: $('d-key').value.trim().toUpperCase() || 'SHIFT-F12' };
+  cfg.delivery = { ...cfg.delivery, mode: $('d-mode').value, max_messages: +$('d-max').value, max_chars: +$('d-len').value, delay_ms: +$('d-delay').value, echo_question: $('echo').checked, key: $('d-key').value.trim().toUpperCase() || 'SHIFT-F12' };
   cfg.lang = lang === 'en' ? 'En' : 'Ru';
   return cfg;
 }

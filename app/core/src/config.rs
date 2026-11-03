@@ -15,9 +15,18 @@ pub enum BackendKind {
     CodexCli,
 }
 
+/// Where the answer goes: lines into the game chat, or the companion's overlay window over WoW.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum DeliveryMode {
+    #[default]
+    Chat,
+    Overlay,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Delivery {
+    pub mode: DeliveryMode,
     pub max_messages: usize,
     pub max_chars: usize,
     pub delay_ms: u64,
@@ -28,7 +37,7 @@ pub struct Delivery {
 
 impl Default for Delivery {
     fn default() -> Self {
-        Delivery { max_messages: 2, max_chars: 120, delay_ms: 600, echo_question: false, key: "SHIFT-F12".into() }
+        Delivery { mode: DeliveryMode::Chat, max_messages: 2, max_chars: 120, delay_ms: 600, echo_question: false, key: "SHIFT-F12".into() }
     }
 }
 
@@ -202,6 +211,7 @@ mod tests {
         assert_eq!(load(&p), Config::default());
         let mut c = Config { backend: BackendKind::CodexCli, lang: Lang::En, ..Config::default() };
         c.delivery.max_messages = 4;
+        c.delivery.mode = DeliveryMode::Overlay;
         save(&p, &c).unwrap();
         assert_eq!(load(&p), c);
         assert!(!fs::read_to_string(&p).unwrap().contains("api_key"));

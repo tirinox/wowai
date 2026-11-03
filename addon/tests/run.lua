@@ -129,6 +129,19 @@ test("early ack while the last part is still on screen sticks as thinking", func
   tickUi(130); tickUi(5) -- let it time out and hide
 end)
 
+test("overlay mode: second key press while thinking hides the indicator, no timeout", function()
+  slash("WOWAI", "overlay")
+  S.tick(); press() -- ack
+  eq(S.tick(), 0.5)
+  tickUi(1); assert(status.shown, "thinking")
+  local n = #S.chat
+  press() -- answer is in the companion's overlay
+  assert(not status.shown, "indicator hidden")
+  eq(S.tick(), 0.5)
+  tickUi(130)
+  eq(#S.chat, n, "no timeout error")
+end)
+
 test("key focuses, paste P + 2 lines sends first (PARTY) at once, key sends second, box cleared", function()
   S.group = true
   press() -- focus

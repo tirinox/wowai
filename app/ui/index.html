@@ -166,8 +166,10 @@ body{padding:0}
       <textarea id="pr-tone"></textarea>
     </section>
     <section>
-      <h2 data-i18n="prompt.delivery">Доставка в чат</h2>
+      <h2 data-i18n="prompt.delivery">Доставка ответа</h2>
       <div class="row">
+        <div class="field" style="flex:0 1 220px"><label for="d-mode" data-i18n="prompt.target">Куда отвечать</label>
+          <select id="d-mode"><option value="Chat" data-i18n="prompt.target_chat">В чат игры</option><option value="Overlay" data-i18n="prompt.target_overlay">Оверлей поверх окна игры</option></select></div>
         <div class="field" style="flex:0 1 160px"><label for="d-max" data-i18n="prompt.max">Макс. сообщений</label>
           <select id="d-max"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div>
         <div class="field" style="flex:0 1 160px"><label for="d-len" data-i18n="prompt.len">Символов в сообщении</label><input id="d-len" type="number" value="120" min="40" max="250"></div>
