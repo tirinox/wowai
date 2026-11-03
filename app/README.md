@@ -37,6 +37,5 @@ heartbeat/seq are the mockup's fixed values and no message is ever decoded.
 
 - **Sending is off.** Replies are pasted into WoW only when "Отправлять ответы в игру" is ticked
   (`AppState.send_enabled`, default `false`, reset to `false` on every page load).
-- **No addon install into the real game folder**: wowai-core's `install_guard` refuses
-  `/Applications/World of Warcraft` unless `WOWAI_ALLOW_REAL_INSTALL=1`. The stub install is a sleep.
+- The stub install (no `core` feature) is a sleep.
 - `probe_input` refuses any target containing "Warcraft".

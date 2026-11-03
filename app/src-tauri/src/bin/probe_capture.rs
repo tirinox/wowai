@@ -16,6 +16,7 @@ fn main() {
         std::process::exit(2);
     };
     println!("capture:  {iw}x{ih} px, scale {:.2}", iw as f64 / w.width as f64);
+    std::fs::create_dir_all(&out).expect("create out dir");
     let path = out.join("capture.png");
     xcap::image::RgbImage::from_raw(iw as u32, ih as u32, rgb.clone()).unwrap().save(&path).unwrap();
     println!("saved:    {}", path.display());

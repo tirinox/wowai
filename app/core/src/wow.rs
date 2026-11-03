@@ -1,11 +1,9 @@
 //! Finding WoW flavors and (un)installing the addon.
 
 use std::path::{Path, PathBuf};
-use std::{env, fs, io};
+use std::{fs, io};
 
 pub const ADDON_NAME: &str = "WowAI";
-/// Stage guard override, see `install_guard`.
-pub const ALLOW_REAL_INSTALL_ENV: &str = "WOWAI_ALLOW_REAL_INSTALL";
 
 pub fn default_install_dir() -> PathBuf {
     if cfg!(windows) {
@@ -127,29 +125,10 @@ pub fn addon_status(flavor_dir: &Path) -> AddonStatus {
         .map_or(AddonStatus::Unknown, |version| AddonStatus::Installed { version })
 }
 
-/// STAGE GUARD (DESIGN.md "Ограничение этапа"): until the addon has been audited by hand,
-/// nothing writes into the real game folder. Any target under the default install dir
-/// (`/Applications/World of Warcraft` / `C:\Program Files (x86)\World of Warcraft`) is
-/// refused unless `WOWAI_ALLOW_REAL_INSTALL` is set. Applies to install and uninstall, in
-/// every build profile. Remove this function once the stage is over.
-pub fn install_guard(flavor_dir: &Path) -> io::Result<()> {
-    let real = default_install_dir();
-    let real = real.canonicalize().unwrap_or(real);
-    let target = flavor_dir.canonicalize().unwrap_or_else(|_| flavor_dir.to_path_buf());
-    if target.starts_with(&real) && env::var_os(ALLOW_REAL_INSTALL_ENV).is_none() {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            format!("refusing to touch {} (set {ALLOW_REAL_INSTALL_ENV}=1 to allow)", target.display()),
-        ));
-    }
-    Ok(())
-}
-
 /// Copies `source_dir` (the `WowAI` addon folder) to `<flavor>/Interface/AddOns/WowAI`,
 /// replacing an existing install. Copies into a temp sibling first so a failed copy
 /// doesn't leave a half-installed addon.
 pub fn install_addon(source_dir: &Path, flavor_dir: &Path) -> io::Result<()> {
-    install_guard(flavor_dir)?;
     let dest = addon_dir(flavor_dir);
     let tmp = dest.with_file_name(format!(".{ADDON_NAME}.new"));
     if tmp.exists() {
@@ -163,7 +142,6 @@ pub fn install_addon(source_dir: &Path, flavor_dir: &Path) -> io::Result<()> {
 }
 
 pub fn uninstall_addon(flavor_dir: &Path) -> io::Result<()> {
-    install_guard(flavor_dir)?;
     match fs::remove_dir_all(addon_dir(flavor_dir)) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         r => r,
@@ -287,15 +265,4 @@ eu|1|7feb61f3c994bcb168526b8db521514a|aced69cc895b8fbb802f35e442ebe6fc|||tpr/wow
         uninstall_addon(&flavor).unwrap(); // idempotent
     }
 
-    #[test]
-    fn guard_refuses_real_install() {
-        // Only the pure guard is exercised; install_addon is never pointed at the real folder.
-        if env::var_os(ALLOW_REAL_INSTALL_ENV).is_some() {
-            return;
-        }
-        let real = default_install_dir().join("_anniversary_");
-        assert_eq!(install_guard(&real).unwrap_err().kind(), io::ErrorKind::PermissionDenied);
-        assert!(install_guard(&default_install_dir()).is_err());
-        assert!(install_guard(&env::temp_dir()).is_ok());
-    }
 }

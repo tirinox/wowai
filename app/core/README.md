@@ -15,14 +15,6 @@ Byte-level truth is `../../PROTOCOL.md`; the "why" is `../../DESIGN.md`.
 
 All calls are blocking; run LLM calls off the UI thread.
 
-## Stage guard
-
-Until the addon is audited by hand, `wow::install_addon` and `wow::uninstall_addon` refuse
-(`PermissionDenied`) any target under the default install dir
-(`/Applications/World of Warcraft`, `C:\Program Files (x86)\World of Warcraft`) unless
-`WOWAI_ALLOW_REAL_INSTALL` is set. This holds in every build profile. Tests only read the real
-install (and skip if it's absent); everything that writes uses temp dirs.
-
 ## Test
 
 ```
