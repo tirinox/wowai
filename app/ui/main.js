@@ -16,7 +16,7 @@ async function setLang(l) {
   document.querySelectorAll('[data-i18n-html]').forEach((e) => (e.innerHTML = t(e.dataset.i18nHtml)));
   document.querySelectorAll('[data-i18n-ph]').forEach((e) => (e.placeholder = t(e.dataset.i18nPh)));
   if (!$('pr-game').dataset.live) $('pr-game').value = t('prompt.game_example');
-  renderPresets(); renderFlavors(); renderStatus(); renderHistory(); renderLimits();
+  renderPresets(); renderFlavors(); renderStatus(); renderHistory(); renderLimits(); renderSend();
 }
 
 // ---- tabs (from the mockup)
@@ -90,7 +90,8 @@ $('pick').addEventListener('click', async () => {
   const dir = await invoke('pick_install_dir'); if (!dir) return;
   cfg.install_dir = dir; save(); loadFlavors();
 });
-$('send').addEventListener('change', (e) => invoke('set_send_enabled', { enabled: e.target.checked }));
+const renderSend = () => ($('send-hint').textContent = t($('send').checked ? 'send.hint_on' : 'send.hint_off'));
+$('send').addEventListener('change', (e) => { invoke('set_send_enabled', { enabled: e.target.checked }); renderSend(); });
 
 function setDot(id, cls) { $(id).className = `dot ${cls}`; }
 function renderStatus() {
