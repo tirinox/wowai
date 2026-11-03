@@ -1,0 +1,203 @@
+<title>WowAI Companion</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one fixed desktop window (720×480) with a top tab strip, scrolling tab body, status footer. */
+:root{
+  --bg:#efebe3; --win:#faf8f3; --panel:#f1ede4; --line:#d9d2c3;
+  --ink:#1f1b14; --mute:#6e665a; --accent:#8f6a1b; --accent-ink:#fff;
+  --ok:#2f8a4b; --warn:#b7791f; --err:#b0392e;
+  --say:#5a5a5a; --yell:#c0392b; --party:#4b6fd6; --raid:#d97b1a; --quiet:#7a7a7a;
+  --sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  color-scheme:dark; --bg:#121009; --win:#1c1911; --panel:#242018; --line:#3a3425;
+  --ink:#ece5d4; --mute:#a0978a; --accent:#e2b545; --accent-ink:#1c1911;
+  --ok:#5fc078; --warn:#e0a63a; --err:#e26b5e;
+  --say:#e6e6e6; --yell:#ff4d4d; --party:#aaaaff; --raid:#ff7f00; --quiet:#9a9a9a; } }
+:root[data-theme="dark"]{
+  color-scheme:dark; --bg:#121009; --win:#1c1911; --panel:#242018; --line:#3a3425;
+  --ink:#ece5d4; --mute:#a0978a; --accent:#e2b545; --accent-ink:#1c1911;
+  --ok:#5fc078; --warn:#e0a63a; --err:#e26b5e;
+  --say:#e6e6e6; --yell:#ff4d4d; --party:#aaaaff; --raid:#ff7f00; --quiet:#9a9a9a; }
+
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);
+  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));}
+h1,h2,h3{text-wrap:balance;margin:0}
+.caption{text-align:center;color:var(--mute);font-size:12px;margin-bottom:12px}
+.win{max-width:720px;min-height:480px;margin:0 auto;background:var(--win);border:1px solid var(--line);border-radius:10px;
+  display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.18)}
+.tabs{display:flex;gap:2px;padding:10px 12px 0;border-bottom:1px solid var(--line);background:var(--panel)}
+.tab{appearance:none;border:1px solid transparent;border-bottom:0;background:none;color:var(--mute);font:inherit;font-weight:500;
+  padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--win);color:var(--ink);border-color:var(--line);margin-bottom:-1px}
+.tab:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.body{flex:1;padding:18px 20px;display:flex;flex-direction:column;gap:18px;overflow:auto}
+[hidden]{display:none!important}
+section{display:flex;flex-direction:column;gap:10px}
+h2{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row > .grow{flex:1 1 200px}
+label{font-size:12px;color:var(--mute)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--win);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%;box-sizing:border-box}
+input.mono,textarea{font-family:var(--mono);font-size:13px}
+textarea{min-height:64px;resize:vertical}
+button{font:inherit;font-weight:500;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.danger{color:var(--err)}
+.field{display:flex;flex-direction:column;gap:4px;flex:1 1 180px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}}
+.list{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.item{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .name{font-weight:600}
+.item .meta{color:var(--mute);font-size:12px;font-family:var(--mono)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px;vertical-align:middle}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.err{background:var(--err)}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.pill.ok{color:var(--ok);border-color:var(--ok)}
+.hint{color:var(--mute);font-size:12px}
+a{color:var(--accent)}
+.radios{display:flex;gap:14px;flex-wrap:wrap}
+.radios label{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:14px}
+.radios input{width:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.t{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+td.q{max-width:200px} td.a{max-width:260px;color:var(--mute)}
+.ch{font-weight:600;font-size:12px;white-space:nowrap}
+.ch.say{color:var(--say)} .ch.yell{color:var(--yell)} .ch.party{color:var(--party)} .ch.raid{color:var(--raid)} .ch.quiet{color:var(--quiet)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.status{display:flex;gap:16px;flex-wrap:wrap;padding:8px 20px;border-top:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){.tab{transition:background .12s}}
+</style>
+
+<p class="caption">Макет окна компаньона, 720×480. Данные примерные.</p>
+<div class="win">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" aria-controls="p-game" id="t-game">Игра</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-ai" id="t-ai">AI провайдер</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-hist" id="t-hist">История</button>
+  </div>
+
+  <div class="body" id="p-game" role="tabpanel" aria-labelledby="t-game">
+    <section>
+      <h2>Папка World of Warcraft</h2>
+      <div class="row">
+        <input class="mono grow" id="wowpath" value="/Applications/World of Warcraft" readonly>
+        <button id="pick">Выбрать папку…</button>
+        <button id="rescan">Найти заново</button>
+      </div>
+    </section>
+    <section>
+      <h2>Клиенты и аддон</h2>
+      <div class="list">
+        <div class="item">
+          <div><div class="name">The Burning Crusade Anniversary</div>
+            <div class="meta">_anniversary_ · клиент 2.5.6.70577 · TOC 20506</div>
+            <div><span class="dot ok"></span>Аддон WowAI 0.1.0 установлен</div></div>
+          <div class="row"><button id="re1">Переустановить</button><button class="danger" id="rm1">Удалить</button></div>
+        </div>
+        <div class="item">
+          <div><div class="name">World of Warcraft Forever</div>
+            <div class="meta">_forever_ · клиент 1.60.1.70707 · TOC 16001?</div>
+            <div><span class="dot warn"></span>Аддон не установлен</div></div>
+          <div class="row"><button class="primary" id="in2">Установить</button></div>
+        </div>
+      </div>
+      <div class="hint">После установки в игре наберите <code>/reload</code> или перезайдите персонажем.</div>
+    </section>
+    <section>
+      <h2>Связь с игрой</h2>
+      <div class="list">
+        <div class="item"><div><span class="dot ok"></span>Окно WoW найдено</div><div class="meta">World of Warcraft Classic · 2560×1440</div></div>
+        <div class="item"><div><span class="dot ok"></span>Пиксельный кадр читается</div><div class="meta">heartbeat 2 с назад · seq 41</div></div>
+        <div class="item"><div><span class="dot ok"></span>Разрешения macOS</div><div class="meta">Запись экрана ✓ · Универсальный доступ ✓</div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="body" id="p-ai" role="tabpanel" aria-labelledby="t-ai" hidden>
+    <section>
+      <h2>Бэкенд</h2>
+      <div class="radios">
+        <label><input type="radio" name="be" id="be-http" checked> HTTP API (OpenAI-совместимый)</label>
+        <label><input type="radio" name="be" id="be-claude"> Claude Code CLI</label>
+        <label><input type="radio" name="be" id="be-codex"> Codex CLI</label>
+      </div>
+    </section>
+    <section>
+      <h2>Провайдер</h2>
+      <div class="grid2">
+        <div class="field"><label for="preset">Пресет</label>
+          <select id="preset">
+            <option>OpenRouter</option><option>OpenAI</option><option>Anthropic</option><option>Groq</option>
+            <option>DeepSeek</option><option>Google Gemini</option><option>Mistral</option>
+            <option>Ollama (локально)</option><option>LM Studio (локально)</option><option>Другой…</option>
+          </select></div>
+        <div class="field"><label for="model">Модель</label>
+          <select id="model"><option>anthropic/claude-sonnet-5.5</option><option>openai/gpt-5-mini</option><option>google/gemini-3-flash</option></select></div>
+        <div class="field"><label for="url">Base URL</label><input class="mono" id="url" value="https://openrouter.ai/api/v1"></div>
+        <div class="field"><label for="key">API-ключ</label><input class="mono" id="key" type="password" value="sk-or-v1-••••••••••••"></div>
+      </div>
+      <div class="row">
+        <button class="primary" id="test">Проверить</button>
+        <span class="pill ok">OK · claude-sonnet-5.5 · 1.3 с</span>
+        <span class="grow"></span>
+        <a href="https://openrouter.ai/" target="_blank" rel="noopener">Регистрация</a>
+        <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">Получить ключ</a>
+      </div>
+    </section>
+    <section>
+      <h2>Ответы</h2>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px">
+        <input type="checkbox" id="echo" style="width:auto"> Публиковать вопрос перед ответом в громком режиме
+      </label>
+      <div class="hint">Тихий режим включён по умолчанию в аддоне: <code>/ai!</code> отвечает разово в канал, <code>/ai loud</code> меняет дефолт.</div>
+    </section>
+    <section>
+      <h2>Системный промпт</h2>
+      <textarea id="sys">Ты помощник игрока World of Warcraft (The Burning Crusade, патч 2.4.3). Отвечай кратко, не больше двух сообщений по 120 символов, без markdown.</textarea>
+      <div class="hint">Ответ режется на куски по 255 байт под лимит чата WoW.</div>
+    </section>
+  </div>
+
+  <div class="body" id="p-hist" role="tabpanel" aria-labelledby="t-hist" hidden>
+    <section>
+      <div class="row">
+        <input class="grow" id="search" placeholder="Поиск по вопросам и ответам">
+        <button id="clear" class="danger">Очистить историю</button>
+      </div>
+      <div class="tablewrap">
+      <table>
+        <thead><tr><th>Время</th><th>Персонаж</th><th>Канал</th><th>Вопрос</th><th>Ответ</th><th>Модель</th><th>Задержка</th></tr></thead>
+        <tbody>
+          <tr><td class="t">14:02</td><td>Tirinox</td><td><span class="ch quiet">тихо</span></td><td class="q">где фармить Primal Fire?</td><td class="a">Огненные элементали в Шадоумун Вэлли (Hand of Gul'dan) и Огненная пропасть…</td><td class="t">sonnet-5.5</td><td class="t">1.8 с</td></tr>
+          <tr><td class="t">13:47</td><td>Tirinox</td><td><span class="ch party">группа</span></td><td class="q">тактика Attumen в Каражане</td><td class="a">Танк держит Мидниайт, оффтанк Аттумена, после 95% они сливаются…</td><td class="t">sonnet-5.5</td><td class="t">2.4 с</td></tr>
+          <tr><td class="t">13:30</td><td>Tirinox</td><td><span class="ch say">сказать</span></td><td class="q">сколько стоит эпик маунт 70</td><td class="a">Навык 5000 г, маунт 100 г, скидки по репутации до 20%.</td><td class="t">gpt-5-mini</td><td class="t">1.1 с</td></tr>
+          <tr><td class="t">12:58</td><td>Tirinox</td><td><span class="ch raid">рейд</span></td><td class="q">порядок боссов в Гиене?</td><td class="a">Hydross, Lurker, Leotheras, Fathom-Lord, Tidewalker, Vashj.</td><td class="t">sonnet-5.5</td><td class="t">1.6 с</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="hint">Хранится локально в JSONL, цвета каналов как в чате WoW.</div>
+    </section>
+  </div>
+
+  <div class="status">
+    <span><span class="dot ok"></span>WoW: окно найдено</span>
+    <span>Аддон 0.1.0</span>
+    <span>OpenRouter · claude-sonnet-5.5</span>
+    <span>Последний ответ 2 мин назад</span>
+    <span style="margin-left:auto"><a href="#" id="lang">EN</a></span>
+  </div>
+</div>
+<script>
+const tabs=[...document.querySelectorAll('.tab')];
+tabs.forEach(t=>t.addEventListener('click',()=>{
+  tabs.forEach(o=>{o.setAttribute('aria-selected',o===t);document.getElementById(o.getAttribute('aria-controls')).hidden=o!==t;});
+}));
+</script>
