@@ -9,6 +9,7 @@ use xcap::image::RgbaImage;
 
 pub struct WowWindow {
     pub window: xcap::Window,
+    pub pid: u32,
     pub app_name: String,
     pub title: String,
     pub width: u32,
@@ -33,10 +34,10 @@ pub fn find_wow_window() -> Option<WowWindow> {
         .filter_map(|w| {
             let app_name = w.app_name().unwrap_or_default();
             let title = w.title().unwrap_or_default();
-            let (width, height) = (w.width().ok()?, w.height().ok()?);
+            let (width, height, pid) = (w.width().ok()?, w.height().ok()?, w.pid().ok()?);
             let hit = app_name.contains("Warcraft") || title.contains("Warcraft");
             (hit && !w.is_minimized().unwrap_or(false) && width * height > 0)
-                .then_some(WowWindow { window: w, app_name, title, width, height })
+                .then_some(WowWindow { window: w, pid, app_name, title, width, height })
         })
         .max_by_key(|w| w.width * w.height)
 }
@@ -128,7 +129,7 @@ pub fn spawn(app: AppHandle) {
                         let (iw, ih) = (img.width() as usize, (img.height() as usize).min(KEEP_ROWS));
                         if let Some(msg) = dec.feed(&rgb, iw, ih) {
                             let _ = app.emit("wowai://message", bridge::msg_json(&msg));
-                            deliver(app.clone(), msg, w.app_name.clone());
+                            deliver(app.clone(), msg, w.pid);
                         }
                     }
                     None => win = None, // closed or permission lost; re-find next second
@@ -153,7 +154,7 @@ pub fn spawn(app: AppHandle) {
 }
 
 /// Ask the LLM off the capture thread; paste into WoW only if the user enabled sending.
-fn deliver(app: AppHandle, msg: bridge::Msg, target: String) {
+fn deliver(app: AppHandle, msg: bridge::Msg, pid: u32) {
     std::thread::spawn(move || {
         let (cfg, hist) = {
             let s = app.state::<Mutex<AppState>>();
@@ -171,7 +172,7 @@ fn deliver(app: AppHandle, msg: bridge::Msg, target: String) {
                     }
                     std::thread::sleep(Duration::from_millis(100));
                 }
-                input::send_reply(&target, lines, *delay_ms).map(|_| true)
+                input::send_reply(pid, lines, *delay_ms).map(|_| true)
             }
             Ok(_) => Ok(false),
             Err(e) => Err(e.clone()),

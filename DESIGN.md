@@ -271,11 +271,16 @@ DESIGN.md
 - Проверено вживую (2026-11-03, TBC Anniversary, MacBook Retina ×2):
   захват окна и вставка клавиш работают; аддон грузится, полоска видна;
   после перевода захвата в sRGB heartbeat-кадр читается байт в байт;
-  `/ai test` принят целиком (85 байт: ctx с классом, зоной, именем + текст).
+  `/ai test` принят целиком (85 байт: ctx с классом, зоной, именем + текст);
+  `/airesp Q ...`, вставленный через буфер и клавиши, напечатал `[AI] ...` в чат.
+  Активация окна игры — по pid (`ps -o comm=` → бандл → `open <bundle>`):
+  процесс зовётся «Wow», а бандл «World of Warcraft Classic», `open -a` по
+  имени не находил.
   Пробы: `cargo run -p wowai --bin probe_capture -- <dir> [секунд ожидания]`
-  и `cargo run -p wowai --bin probe_input -- TextEdit`.
+  и `cargo run -p wowai --bin probe_input -- <pid|имя процесса> [строка]`.
 - Не проверено в игре: `_Camelot` TOC на Forever, `/ai!` как slash-команда,
-  C_ChatInfo.SendChatMessage на 2.5.6, вставка `/airesp` в окно WoW.
+  C_ChatInfo.SendChatMessage на 2.5.6 (громкие каналы), полный цикл
+  вопрос → LLM → ответ через companion.
 - Открыто: Alt+Z прячет полоску (heartbeat пропадает); стартовый кадр с
   устаревшим вопросом (Assembler обработает первый увиденный кадр);
   аддон в релизе надо класть в ресурсы Tauri (`bridge::ADDON_SRC` — путь dev-дерева).

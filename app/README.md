@@ -20,8 +20,9 @@ cargo test -p wowai                          # shell tests (i18n keys, RGBA->RGB
 Probes (macOS asks the launching terminal for Screen Recording / Accessibility):
 
 ```sh
-cargo run -p wowai --bin probe_capture -- /tmp/out   # finds the WoW window, saves capture.png, prints strip cells
-cargo run -p wowai --bin probe_input -- TextEdit     # pastes a test line; refuses any name containing "Warcraft"
+cargo run -p wowai --bin probe_capture -- /tmp/out 60   # finds the WoW window, saves capture.png (sRGB), decodes the strip, waits 60 s for a /ai question
+cargo run -p wowai --bin probe_input -- TextEdit        # pastes a test line (pid or process name; WoW's process is "Wow")
+cargo run -p wowai --bin probe_input -- Wow "/airesp Q hi"  # quiet reply straight into the game
 ```
 
 ## Feature flag `core`
@@ -38,4 +39,3 @@ heartbeat/seq are the mockup's fixed values and no message is ever decoded.
 - **Sending is off.** Replies are pasted into WoW only when "Отправлять ответы в игру" is ticked
   (`AppState.send_enabled`, default `false`, reset to `false` on every page load).
 - The stub install (no `core` feature) is a sleep.
-- `probe_input` refuses any target containing "Warcraft".

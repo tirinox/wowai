@@ -15,13 +15,19 @@ fn e(err: impl std::fmt::Display) -> String {
     err.to_string()
 }
 
-/// Bring `app_name` to the front. macOS: LaunchServices via `open -a` (no Apple Events, no TCC Automation prompt).
-fn activate(app_name: &str) -> Result<(), String> {
+/// Bring process `pid` to the front. macOS: the process name WoW reports ("Wow") is not the
+/// bundle name ("World of Warcraft"), so the bundle is derived from the executable path and
+/// opened with LaunchServices (`open <bundle>`: no Apple Events, no TCC Automation prompt).
+fn activate(pid: u32) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
-        let ok = std::process::Command::new("open").args(["-a", app_name]).status().map_err(e)?.success();
+        use std::process::Command;
+        let out = Command::new("ps").args(["-o", "comm=", "-p", &pid.to_string()]).output().map_err(e)?;
+        let exe = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        let (bundle, _) = exe.rsplit_once("/Contents/MacOS/").ok_or(format!("pid {pid}: {exe:?} is not inside an .app bundle"))?;
+        let ok = Command::new("open").arg(bundle).status().map_err(e)?.success();
         if !ok {
-            return Err(format!("open -a {app_name:?} failed"));
+            return Err(format!("open {bundle:?} failed"));
         }
         // ponytail: fixed wait for the app to come forward; poll NSWorkspace.frontmostApplication if it misses
         sleep(Duration::from_millis(250));
@@ -30,14 +36,14 @@ fn activate(app_name: &str) -> Result<(), String> {
     #[cfg(not(target_os = "macos"))]
     {
         // ponytail: Windows needs SetForegroundWindow on the WoW HWND; until then refuse rather than type into whatever is focused
-        Err(format!("activating {app_name:?} is not implemented on this OS yet"))
+        Err(format!("activating pid {pid} is not implemented on this OS yet"))
     }
 }
 
-/// Put `line` on the clipboard, focus `app_name`, then Enter, paste, Enter with 50 ms gaps.
-pub fn paste_line(app_name: &str, line: &str) -> Result<(), String> {
+/// Put `line` on the clipboard, focus process `pid`, then Enter, paste, Enter with 50 ms gaps.
+pub fn paste_line(pid: u32, line: &str) -> Result<(), String> {
     arboard::Clipboard::new().map_err(e)?.set_text(line).map_err(e)?;
-    activate(app_name)?;
+    activate(pid)?;
     let mut k = Enigo::new(&Settings::default()).map_err(e)?; // macOS: needs Accessibility, prompts once
     let gap = || sleep(Duration::from_millis(50));
     k.key(Key::Return, Click).map_err(e)?;
@@ -50,12 +56,12 @@ pub fn paste_line(app_name: &str, line: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn send_reply(app_name: &str, lines: &[String], delay_ms: u64) -> Result<(), String> {
+pub fn send_reply(pid: u32, lines: &[String], delay_ms: u64) -> Result<(), String> {
     for (i, line) in lines.iter().enumerate() {
         if i > 0 {
             sleep(Duration::from_millis(delay_ms));
         }
-        paste_line(app_name, line)?;
+        paste_line(pid, line)?;
     }
     Ok(())
 }
