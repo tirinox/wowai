@@ -114,7 +114,8 @@ local function play(parts, channel)
     if my ~= gen then return end
     i = i + 1
     if i > #parts then
-      setState("sent", L.sent, ACK_TIMEOUT)
+      -- The companion usually acks while the last part is still on screen; don't undo that.
+      if state == "sending" then setState("sent", L.sent, ACK_TIMEOUT) end
       return show(seq, Codec.HEARTBEAT, "")
     end
     seq = (seq + 1) % 256
@@ -136,6 +137,7 @@ end
 local function ask(question, loud, editBox)
   local channel = 0
   if loud then channel = Codec.channel(editBox and editBox:GetAttribute("chatType")) end
+  DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99[AI]|r |cffaaaaaa> " .. question .. "|r") -- keep the question in the chat log
   play(Codec.split(ctxLine() .. question), channel)
 end
 
@@ -200,8 +202,8 @@ end)
 
 local function onKey()
   if #queue > 0 then return sendNext() end
-  -- Ack / focus request from the companion.
-  if state == "sent" then setState("thinking", L.thinking, REPLY_TIMEOUT) end
+  -- Ack / focus request from the companion (may come while the last part is still on screen).
+  if state == "sending" or state == "sent" then setState("thinking", L.thinking, REPLY_TIMEOUT) end
   input:SetFocus()
   C_Timer.After(0.5, function() input:SetText(""); input:ClearFocus() end)
 end

@@ -86,7 +86,9 @@ end)
 
 test("/ai quiet question: ctx + text, channel 0, then heartbeat; indicator sending -> sent", function()
   S.target = "Clefthoof Bull"
+  local n = #S.chat
   slash("WOWAI", "where is Halaa?", editBox("PARTY"))
+  assert(S.chat[n + 1]:find("> where is Halaa?", 1, true), "question echoed in chat")
   local f = onScreen()
   eq(f.seq, 1); eq(f.flags, 0)
   eq(f.payload, "ctx: TBC 2.5.6 | Mage 64 Troll | Nagrand/Halaa | target: Clefthoof Bull | name: Tirinox\nwhere is Halaa?")
@@ -115,6 +117,16 @@ test("indicator: sent -> ack (key press) -> thinking; timeouts report in chat", 
   assert(S.chat[#S.chat]:find("not responding"), "ack timeout reported")
   tickUi(5)
   assert(not status.shown)
+end)
+
+test("early ack while the last part is still on screen sticks as thinking", function()
+  slash("WOWAI", "early")
+  press() -- ack during "sending"
+  eq(S.tick(), 3.0) -- playback ends: must not fall back to "sent"
+  eq(S.tick(), 0.5) -- focus timer from the ack
+  tickUi(6)
+  assert(status.shown and not S.chat[#S.chat]:find("not responding"), "still thinking, no false timeout")
+  tickUi(130); tickUi(5) -- let it time out and hide
 end)
 
 test("key focuses, paste P + 2 lines sends first (PARTY) at once, key sends second, box cleared", function()
