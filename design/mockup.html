@@ -81,6 +81,7 @@ td.q{max-width:200px} td.a{max-width:260px;color:var(--mute)}
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" aria-selected="true" aria-controls="p-game" id="t-game">Игра</button>
     <button class="tab" role="tab" aria-selected="false" aria-controls="p-ai" id="t-ai">AI провайдер</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-prompt" id="t-prompt">Промпт</button>
     <button class="tab" role="tab" aria-selected="false" aria-controls="p-hist" id="t-hist">История</button>
   </div>
 
@@ -152,17 +153,41 @@ td.q{max-width:200px} td.a{max-width:260px;color:var(--mute)}
         <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">Получить ключ</a>
       </div>
     </section>
+  </div>
+
+  <div class="body" id="p-prompt" role="tabpanel" aria-labelledby="t-prompt" hidden>
     <section>
-      <h2>Ответы</h2>
+      <h2>Игра <span class="pill">автоматически</span></h2>
+      <input class="mono" id="pr-game" value="Игра: World of Warcraft: The Burning Crusade Anniversary, клиент 2.5.6" readonly>
+      <div class="hint">Берётся из аддона при каждом запросе вместе с классом, зоной и целью.</div>
+    </section>
+    <section>
+      <h2>Роль помощника</h2>
+      <textarea id="pr-role">Ты помощник игрока World of Warcraft. Отвечаешь на вопросы о квестах, фарме, профессиях, тактиках боссов, классах и предметах. Если не уверен, так и скажи.</textarea>
+    </section>
+    <section>
+      <h2>Характер</h2>
+      <textarea id="pr-tone">Дружелюбный, по делу, без воды. Допустим лёгкий юмор в духе Азерота.</textarea>
+    </section>
+    <section>
+      <h2>Доставка в чат</h2>
+      <div class="row">
+        <div class="field" style="flex:0 1 160px"><label for="d-max">Макс. сообщений</label>
+          <select id="d-max"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div>
+        <div class="field" style="flex:0 1 160px"><label for="d-len">Символов в сообщении</label><input id="d-len" type="number" value="120" min="40" max="250"></div>
+        <div class="field" style="flex:0 1 160px"><label for="d-delay">Задержка, мс</label><input id="d-delay" type="number" value="600" min="0" max="5000" step="100"></div>
+      </div>
       <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px">
         <input type="checkbox" id="echo" style="width:auto"> Публиковать вопрос перед ответом в громком режиме
       </label>
       <div class="hint">Тихий режим включён по умолчанию в аддоне: <code>/ai!</code> отвечает разово в канал, <code>/ai loud</code> меняет дефолт.</div>
     </section>
     <section>
-      <h2>Системный промпт</h2>
-      <textarea id="sys">Ты помощник игрока World of Warcraft (The Burning Crusade, патч 2.4.3). Отвечай кратко, не больше двух сообщений по 120 символов, без markdown.</textarea>
-      <div class="hint">Ответ режется на куски по 255 байт под лимит чата WoW.</div>
+      <h2>Ограничения <span class="pill">системная часть</span></h2>
+      <input class="mono" id="pr-limits" value="Отвечай не больше чем 2 сообщениями по 120 символов, каждое с новой строки, без markdown." readonly>
+    </section>
+    <section>
+      <div class="row"><button id="pr-reset">Сбросить к умолчанию</button><span class="hint">Итоговый промпт = Игра + Роль + Характер + Ограничения.</span></div>
     </section>
   </div>
 
