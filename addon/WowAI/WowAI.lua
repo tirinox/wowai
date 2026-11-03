@@ -221,7 +221,7 @@ local function bindKey()
 end
 
 SLASH_WOWAI1 = "/ai"
-SLASH_WOWAI2 = "/аи"
+SLASH_WOWAI2 = "/ии"
 SlashCmdList.WOWAI = function(msg, editBox)
   msg = msg:match("^%s*(.-)%s*$")
   local key = msg:match("^key%s+(%S+)$")
@@ -240,7 +240,7 @@ SlashCmdList.WOWAI = function(msg, editBox)
 end
 
 SLASH_WOWAIBANG1 = "/ai!"
-SLASH_WOWAIBANG2 = "/аи!"
+SLASH_WOWAIBANG2 = "/ии!"
 SlashCmdList.WOWAIBANG = function(msg, editBox)
   msg = msg:match("^%s*(.-)%s*$")
   if msg ~= "" then ask(msg, true, editBox) end

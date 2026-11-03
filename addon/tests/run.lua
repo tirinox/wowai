@@ -171,8 +171,8 @@ test("paste: Q goes to local chat; junk without channel letter is dropped; timer
   eq(input:GetText(), ""); assert(S.focus == nil, "stale text and focus dropped")
 end)
 
-test("/ai key rebinds; /аи alias; default binding set on login", function()
-  eq(SLASH_WOWAI2, "/аи"); eq(SLASH_WOWAIBANG2, "/аи!")
+test("/ai key rebinds; /ии alias; default binding set on login", function()
+  eq(SLASH_WOWAI2, "/ии"); eq(SLASH_WOWAIBANG2, "/ии!")
   strip.scripts.OnEvent(strip, "PLAYER_LOGIN")
   eq(S.bindings[strip][1], "SHIFT-F12"); eq(S.bindings[strip][2], "WowAIKey")
   slash("WOWAI", "key ctrl-shift-f11")
