@@ -9,10 +9,12 @@
 | Таргет | Папка | Клиент (локально) | TOC `## Interface` |
 |---|---|---|---|
 | TBC Anniversary | `_anniversary_` | 2.5.6.70577 | 20506 (так у BigWigs/AtlasLoot `_TBC.toc`) |
-| WoW Forever | `_forever_` | 1.60.1.70707 | 16001? — проверить, папки `Interface/AddOns` ещё нет |
+| WoW Forever | `_forever_` | 1.60.1.70707 | 16001, TOC-суффикс `_Camelot` (так у Details/GTFO), `WOW_PROJECT_CAMELOT` |
 
-Один аддон, два TOC: `WowAI_TBC.toc` и `WowAI_Vanilla.toc` (суффикс по
-флейвору клиент выбирает сам). Lua-код общий.
+Один аддон, три TOC: `WowAI_TBC.toc`, `WowAI_Camelot.toc` (Forever) и
+`WowAI_Vanilla.toc` (Classic Era, 11509, на будущее). Суффикс по флейвору
+клиент выбирает сам. Lua-код общий. Forever — клиент на современном движке
+(C_ChatInfo и т.п.), не старая ваниль.
 
 ОС: сначала macOS, потом Windows. Один кодовый base, без переписывания.
 
@@ -252,3 +254,17 @@ DESIGN.md
 - Ограничение этапа: тесты могут читать папки WoW и захватывать окно
   живой игры, но **не устанавливают аддон** в `Interface/AddOns` и не шлют
   клавиши в окно WoW. Установка — после ручного аудита.
+
+Статус 2026-11-03 (после первого прохода агентов и интеграции):
+- `addon/` — 18 Lua-тестов, `app/core` — 26, `app/src-tauri` — 3; clippy чист.
+  Feature `core` включена по умолчанию, иконки из `app/icons/generated`.
+- Не проверено вживую: захват окна игры и вставка клавиш. Процессу, из
+  которого запускались пробы (Claude.app), не выданы «Запись экрана» и
+  «Универсальный доступ». Запуск проб после выдачи:
+  `cargo run -p wowai --bin probe_capture -- <dir>` и
+  `cargo run -p wowai --bin probe_input -- TextEdit`.
+- Не проверено в игре: `_Camelot` TOC на Forever, `/ai!` как slash-команда,
+  C_ChatInfo.SendChatMessage на 2.5.6, точность цветов на Retina.
+- Открыто: Alt+Z прячет полоску (heartbeat пропадает); стартовый кадр с
+  устаревшим вопросом (Assembler обработает первый увиденный кадр);
+  аддон в релизе надо класть в ресурсы Tauri (`bridge::ADDON_SRC` — путь dev-дерева).

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WowAI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one fixed desktop window (720×480) with a top tab strip, scrolling tab body, status footer. */
+:root{
+  --bg:#efebe3; --win:#faf8f3; --panel:#f1ede4; --line:#d9d2c3;
+  --ink:#1f1b14; --mute:#6e665a; --accent:#8f6a1b; --accent-ink:#fff;
+  --ok:#2f8a4b; --warn:#b7791f; --err:#b0392e;
+  --say:#5a5a5a; --yell:#c0392b; --party:#4b6fd6; --raid:#d97b1a; --quiet:#7a7a7a;
+  --sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  color-scheme:dark; --bg:#121009; --win:#1c1911; --panel:#242018; --line:#3a3425;
+  --ink:#ece5d4; --mute:#a0978a; --accent:#e2b545; --accent-ink:#1c1911;
+  --ok:#5fc078; --warn:#e0a63a; --err:#e26b5e;
+  --say:#e6e6e6; --yell:#ff4d4d; --party:#aaaaff; --raid:#ff7f00; --quiet:#9a9a9a; } }
+:root[data-theme="dark"]{
+  color-scheme:dark; --bg:#121009; --win:#1c1911; --panel:#242018; --line:#3a3425;
+  --ink:#ece5d4; --mute:#a0978a; --accent:#e2b545; --accent-ink:#1c1911;
+  --ok:#5fc078; --warn:#e0a63a; --err:#e26b5e;
+  --say:#e6e6e6; --yell:#ff4d4d; --party:#aaaaff; --raid:#ff7f00; --quiet:#9a9a9a; }
+
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);
+  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));}
+h1,h2,h3{text-wrap:balance;margin:0}
+.caption{text-align:center;color:var(--mute);font-size:12px;margin-bottom:12px}
+.win{max-width:720px;min-height:480px;margin:0 auto;background:var(--win);border:1px solid var(--line);border-radius:10px;
+  display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.18)}
+.tabs{display:flex;gap:2px;padding:10px 12px 0;border-bottom:1px solid var(--line);background:var(--panel)}
+.tab{appearance:none;border:1px solid transparent;border-bottom:0;background:none;color:var(--mute);font:inherit;font-weight:500;
+  padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--win);color:var(--ink);border-color:var(--line);margin-bottom:-1px}
+.tab:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.body{flex:1;padding:18px 20px;display:flex;flex-direction:column;gap:18px;overflow:auto}
+[hidden]{display:none!important}
+section{display:flex;flex-direction:column;gap:10px}
+h2{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row > .grow{flex:1 1 200px}
+label{font-size:12px;color:var(--mute)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--win);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%;box-sizing:border-box}
+input.mono,textarea{font-family:var(--mono);font-size:13px}
+textarea{min-height:64px;resize:vertical}
+button{font:inherit;font-weight:500;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.danger{color:var(--err)}
+.field{display:flex;flex-direction:column;gap:4px;flex:1 1 180px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}}
+.list{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.item{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .name{font-weight:600}
+.item .meta{color:var(--mute);font-size:12px;font-family:var(--mono)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px;vertical-align:middle}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.err{background:var(--err)}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.pill.ok{color:var(--ok);border-color:var(--ok)}
+.hint{color:var(--mute);font-size:12px}
+a{color:var(--accent)}
+.radios{display:flex;gap:14px;flex-wrap:wrap}
+.radios label{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:14px}
+.radios input{width:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.t{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+td.q{max-width:200px} td.a{max-width:260px;color:var(--mute)}
+.ch{font-weight:600;font-size:12px;white-space:nowrap}
+.ch.say{color:var(--say)} .ch.yell{color:var(--yell)} .ch.party{color:var(--party)} .ch.raid{color:var(--raid)} .ch.quiet{color:var(--quiet)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.status{display:flex;gap:16px;flex-wrap:wrap;padding:8px 20px;border-top:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){.tab{transition:background .12s}}
+
+/* App window: the mockup's framed .win fills the native window instead. */
+body{padding:0}
+.win{max-width:none;min-height:100vh;height:100vh;border:0;border-radius:0;box-shadow:none}
+.pill.err{color:var(--err);border-color:var(--err)}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" aria-controls="p-game" id="t-game" data-i18n="tab.game">Игра</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-ai" id="t-ai" data-i18n="tab.ai">AI провайдер</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-prompt" id="t-prompt" data-i18n="tab.prompt">Промпт</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-hist" id="t-hist" data-i18n="tab.hist">История</button>
+  </div>
+
+  <div class="body" id="p-game" role="tabpanel" aria-labelledby="t-game">
+    <section>
+      <h2 data-i18n="game.dir">Папка World of Warcraft</h2>
+      <div class="row">
+        <input class="mono grow" id="wowpath" value="" readonly>
+        <button id="pick" data-i18n="game.pick">Выбрать папку…</button>
+        <button id="rescan" data-i18n="game.rescan">Найти заново</button>
+      </div>
+    </section>
+    <section>
+      <h2 data-i18n="game.clients">Клиенты и аддон</h2>
+      <div class="list" id="flavors"></div>
+      <div class="hint" data-i18n-html="game.reload_hint"></div>
+    </section>
+    <section>
+      <h2 data-i18n="game.link">Связь с игрой</h2>
+      <div class="list">
+        <div class="item"><div><span class="dot" id="c-win-dot"></span><span id="c-win"></span></div><div class="meta" id="c-win-meta"></div></div>
+        <div class="item"><div><span class="dot" id="c-frame-dot"></span><span id="c-frame"></span></div><div class="meta" id="c-frame-meta"></div></div>
+        <div class="item"><div><span class="dot" id="c-perm-dot"></span><span data-i18n="conn.perms">Разрешения macOS</span></div><div class="meta" id="c-perm-meta"></div></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px">
+        <input type="checkbox" id="send" style="width:auto"> <span data-i18n="send.label">Отправлять ответы в игру</span>
+      </label>
+      <div class="hint" data-i18n="send.hint"></div>
+    </section>
+  </div>
+
+  <div class="body" id="p-ai" role="tabpanel" aria-labelledby="t-ai" hidden>
+    <section>
+      <h2 data-i18n="ai.backend">Бэкенд</h2>
+      <div class="radios">
+        <label><input type="radio" name="be" value="Http" checked> <span data-i18n="ai.be_http">HTTP API (OpenAI-совместимый)</span></label>
+        <label><input type="radio" name="be" value="ClaudeCli"> <span data-i18n="ai.be_claude">Claude Code CLI</span></label>
+        <label><input type="radio" name="be" value="CodexCli"> <span data-i18n="ai.be_codex">Codex CLI</span></label>
+      </div>
+    </section>
+    <section>
+      <h2 data-i18n="ai.provider">Провайдер</h2>
+      <div class="grid2 http-only">
+        <div class="field"><label for="preset" data-i18n="ai.preset">Пресет</label><select id="preset"></select></div>
+        <div class="field"><label for="model" data-i18n="ai.model">Модель</label><input class="mono" id="model" list="models"><datalist id="models"></datalist></div>
+        <div class="field"><label for="url" data-i18n="ai.url">Base URL</label><input class="mono" id="url"></div>
+        <div class="field"><label for="key" data-i18n="ai.key">API-ключ</label><input class="mono" id="key" type="password"></div>
+      </div>
+      <div class="field cli-only" hidden><label for="cli" data-i18n="ai.cli">Путь к бинарю</label>
+        <div class="row"><input class="mono grow" id="cli"><button id="find" data-i18n="ai.find">Найти</button></div></div>
+      <div class="row">
+        <button class="primary" id="test" data-i18n="ai.test">Проверить</button>
+        <span class="pill" id="test-result" hidden></span>
+        <span class="grow"></span>
+        <a href="#" class="http-only" id="signup" data-i18n="ai.signup">Регистрация</a>
+        <a href="#" class="http-only" id="getkey" data-i18n="ai.getkey">Получить ключ</a>
+      </div>
+    </section>
+  </div>
+
+  <div class="body" id="p-prompt" role="tabpanel" aria-labelledby="t-prompt" hidden>
+    <section>
+      <h2><span data-i18n="prompt.game">Игра</span> <span class="pill" data-i18n="prompt.auto">автоматически</span></h2>
+      <input class="mono" id="pr-game" value="" readonly>
+      <div class="hint" data-i18n="prompt.game_hint"></div>
+    </section>
+    <section>
+      <h2 data-i18n="prompt.role">Роль помощника</h2>
+      <textarea id="pr-role"></textarea>
+    </section>
+    <section>
+      <h2 data-i18n="prompt.tone">Характер</h2>
+      <textarea id="pr-tone"></textarea>
+    </section>
+    <section>
+      <h2 data-i18n="prompt.delivery">Доставка в чат</h2>
+      <div class="row">
+        <div class="field" style="flex:0 1 160px"><label for="d-max" data-i18n="prompt.max">Макс. сообщений</label>
+          <select id="d-max"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div>
+        <div class="field" style="flex:0 1 160px"><label for="d-len" data-i18n="prompt.len">Символов в сообщении</label><input id="d-len" type="number" value="120" min="40" max="250"></div>
+        <div class="field" style="flex:0 1 160px"><label for="d-delay" data-i18n="prompt.delay">Задержка, мс</label><input id="d-delay" type="number" value="600" min="0" max="5000" step="100"></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px">
+        <input type="checkbox" id="echo" style="width:auto"> <span data-i18n="prompt.echo">Публиковать вопрос перед ответом в громком режиме</span>
+      </label>
+      <div class="hint" data-i18n-html="prompt.mode_hint"></div>
+    </section>
+    <section>
+      <h2><span data-i18n="prompt.limits">Ограничения</span> <span class="pill" data-i18n="prompt.system">системная часть</span></h2>
+      <input class="mono" id="pr-limits" value="" readonly>
+    </section>
+    <section>
+      <div class="row"><button id="pr-reset" data-i18n="prompt.reset">Сбросить к умолчанию</button><span class="hint" data-i18n="prompt.sum"></span></div>
+    </section>
+  </div>
+
+  <div class="body" id="p-hist" role="tabpanel" aria-labelledby="t-hist" hidden>
+    <section>
+      <div class="row">
+        <input class="grow" id="search" data-i18n-ph="hist.search">
+        <button id="clear" class="danger" data-i18n="hist.clear">Очистить историю</button>
+      </div>
+      <div class="tablewrap">
+      <table>
+        <thead><tr><th data-i18n="hist.time">Время</th><th data-i18n="hist.char">Персонаж</th><th data-i18n="hist.channel">Канал</th><th data-i18n="hist.q">Вопрос</th><th data-i18n="hist.a">Ответ</th><th data-i18n="hist.model">Модель</th><th data-i18n="hist.lat">Задержка</th></tr></thead>
+        <tbody id="hist"></tbody>
+      </table>
+      </div>
+      <div class="hint" data-i18n="hist.hint"></div>
+    </section>
+  </div>
+
+  <div class="status">
+    <span><span class="dot" id="st-dot"></span><span id="st-wow"></span></span>
+    <span id="st-addon"></span>
+    <span id="st-provider"></span>
+    <span id="st-last"></span>
+    <span style="margin-left:auto"><a href="#" id="lang" data-i18n="lang.switch">EN</a></span>
+  </div>
+</div>
+<script src="main.js"></script>
+</body>
+</html>

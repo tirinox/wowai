@@ -1,0 +1,169 @@
+-- lua addon/tests/run.lua
+local dir = (arg and arg[0] or ""):match("^(.*[/\\])") or "./"
+local S = dofile(dir .. "wow_stub.lua")
+local ns = {}
+for _, f in ipairs({ "Codec.lua", "WowAI.lua" }) do
+  assert(loadfile(dir .. "../WowAI/" .. f))("WowAI", ns)
+end
+local C = ns.Codec
+local strip = S.frames[1]
+local slash = function(cmd, msg, editBox) SlashCmdList[cmd](msg, editBox) end
+local function editBox(chatType) return { GetAttribute = function(_, k) return k == "chatType" and chatType or nil end } end
+
+local passed = 0
+local function test(name, fn) fn(); passed = passed + 1; print("ok  " .. name) end
+local function eq(a, b, what) assert(a == b, (what or "") .. ": expected " .. tostring(b) .. ", got " .. tostring(a)) end
+local function bytes(s) return { s:byte(1, -1) } end
+
+-- Decode what is on the strip; asserts magic and crc.
+local function onScreen()
+  local b = S.screen()
+  eq(b[1], 0x57, "magic0"); eq(b[2], 0x41, "magic1")
+  local len = b[5]
+  local payload = {}
+  for i = 6, 5 + len do payload[#payload + 1] = string.char(b[i]) end
+  local body = {}
+  for i = 3, 5 + len do body[#body + 1] = b[i] end
+  eq(b[6 + len], C.crc8(body), "crc")
+  return { seq = b[3], flags = b[4], payload = table.concat(payload) }
+end
+
+strip.scripts.OnEvent(strip, "ADDON_LOADED", "WowAI")
+
+test("crc8 check vector", function() eq(C.crc8(bytes("123456789")), 0xF4) end)
+
+test("frame bytes for 'hi'", function()
+  local f = C.frame(1, 0, "hi")
+  eq(table.concat(f, ","), table.concat({ 0x57, 0x41, 1, 0, 2, 0x68, 0x69, 0xF1 }, ","))
+end)
+
+test("cells pad with zeros", function()
+  local c = C.cells(C.frame(1, 0, "hi"))
+  eq(#c, 3); eq(c[3][1], 0x69); eq(c[3][2], 0xF1); eq(c[3][3], 0)
+end)
+
+test("split 600 bytes into 3 parts, cap at 4", function()
+  local p = C.split(string.rep("x", 600))
+  eq(#p, 3); eq(#p[1], 255); eq(#p[2], 255); eq(#p[3], 90)
+  eq(#C.split(string.rep("x", 2000)), 4)
+end)
+
+test("chatType mapping", function()
+  local want = { SAY = 1, YELL = 2, PARTY = 3, RAID = 4, RAID_WARNING = 4, GUILD = 1, WHISPER = 1, CHANNEL = 1 }
+  for k, v in pairs(want) do eq(C.channel(k), v, k) end
+  eq(C.channel(nil), 1, "nil")
+end)
+
+test("ctx line", function()
+  eq(C.ctx("TBC", "2.5.6", "Mage", 64, "Troll", "Nagrand", "Halaa", "Clefthoof Bull", "Tirinox"),
+    "ctx: TBC 2.5.6 | Mage 64 Troll | Nagrand/Halaa | target: Clefthoof Bull | name: Tirinox\n")
+  eq(C.ctx("Vanilla", "1.60.1", "Mage", 1, "Troll", "Durotar", "", nil),
+    "ctx: Vanilla 1.60.1 | Mage 1 Troll | Durotar | target: - | name: -\n")
+end)
+
+test("strip geometry and initial heartbeat", function()
+  eq(strip.strata, "TOOLTIP"); eq(strip.level, 10000)
+  -- 4 px * 768/1440 / 0.75
+  assert(math.abs(S.textures[1].w - 4 * 768 / 1440 / 0.75) < 1e-9)
+  local f = onScreen()
+  eq(f.seq, 0); eq(f.flags, 0x10); eq(f.payload, "")
+end)
+
+test("/ai loud persists mode, /ai quiet restores", function()
+  slash("WOWAI", " loud ")
+  eq(WowAIDB.mode, "loud")
+  slash("WOWAI", "quiet")
+  eq(WowAIDB.mode, "quiet")
+  slash("WOWAI", "")
+  assert(S.chat[#S.chat]:find("quiet") or S.chat[#S.chat - 1]:find("quiet"), "help shows mode")
+end)
+
+test("/ai quiet question: ctx + text, channel 0, then heartbeat", function()
+  S.target = "Clefthoof Bull"
+  slash("WOWAI", "where is Halaa?", editBox("PARTY"))
+  local f = onScreen()
+  eq(f.seq, 1); eq(f.flags, 0)
+  eq(f.payload, "ctx: TBC 2.5.6 | Mage 64 Troll | Nagrand/Halaa | target: Clefthoof Bull | name: Tirinox\nwhere is Halaa?")
+  eq(S.tick(), 3.0, "last part held 3 s")
+  f = onScreen()
+  eq(f.seq, 1); eq(f.flags, 0x10); eq(f.payload, "")
+  eq(#S.timers, 0)
+end)
+
+test("/ai! uses editbox chatType once", function()
+  slash("WOWAIBANG", "pull?", editBox("PARTY"))
+  eq(onScreen().flags, 3)
+  eq(WowAIDB.mode, "quiet")
+  S.tick()
+  slash("WOWAI", "again", editBox("PARTY"))
+  eq(onScreen().flags, 0)
+  S.tick()
+end)
+
+test("loud mode RAID_WARNING -> 4", function()
+  WowAIDB.mode = "loud"
+  slash("WOWAI", "x", editBox("RAID_WARNING"))
+  eq(onScreen().flags, 4)
+  S.tick()
+  WowAIDB.mode = "quiet"
+end)
+
+test("long question: 3 parts, seq+1 each, bit 5 on all but last, then heartbeat", function()
+  local seq0 = onScreen().seq
+  local ctx = C.ctx("TBC", "2.5.6", "Mage", 64, "Troll", "Nagrand", "Halaa", "Clefthoof Bull", "Tirinox")
+  slash("WOWAIBANG", string.rep("y", 600 - #ctx), editBox("YELL"))
+  local f = onScreen(); eq(f.seq, (seq0 + 1) % 256); eq(f.flags, 0x22); eq(#f.payload, 255)
+  eq(S.tick(), 1.0)
+  f = onScreen(); eq(f.seq, (seq0 + 2) % 256); eq(f.flags, 0x22); eq(#f.payload, 255)
+  eq(S.tick(), 1.0)
+  f = onScreen(); eq(f.seq, (seq0 + 3) % 256); eq(f.flags, 0x02); eq(#f.payload, 90)
+  eq(S.tick(), 3.0)
+  f = onScreen(); eq(f.seq, (seq0 + 3) % 256); eq(f.flags, 0x10)
+  eq(WowAIDB.seq, f.seq, "seq persisted")
+end)
+
+test("seq wraps 255 -> 0", function()
+  -- reload with a saved seq of 255
+  WowAIDB.seq = 255
+  strip.scripts.OnEvent(strip, "ADDON_LOADED", "WowAI")
+  slash("WOWAI", "wrap")
+  eq(onScreen().seq, 0)
+  S.tick()
+end)
+
+test("editbox open sets bit 3 and re-renders", function()
+  S.active = {}
+  strip.scripts.OnUpdate(strip, 0.15)
+  local f = onScreen(); eq(f.flags, 0x18)
+  S.active = nil
+  strip.scripts.OnUpdate(strip, 0.15)
+  eq(onScreen().flags, 0x10)
+end)
+
+test("/airesp Q prints locally", function()
+  local n = #S.chat
+  slash("WOWAIRESP", "Q hello there")
+  eq(S.chat[n + 1], "|cff33ff99[AI]|r hello there"); eq(#S.sent, 0)
+end)
+
+test("/airesp S and Y send", function()
+  slash("WOWAIRESP", "S hi"); slash("WOWAIRESP", "y loud hi")
+  eq(S.sent[1][2], "SAY"); eq(S.sent[2][1], "loud hi"); eq(S.sent[2][2], "YELL")
+end)
+
+test("/airesp P without group falls back to local print", function()
+  local n, s = #S.chat, #S.sent
+  slash("WOWAIRESP", "P party text")
+  eq(#S.sent, s); eq(S.chat[n + 1], "|cff33ff99[AI]|r party text")
+end)
+
+test("/airesp R without raid goes to PARTY", function()
+  S.group = true
+  slash("WOWAIRESP", "R raid text")
+  eq(S.sent[#S.sent][1], "raid text"); eq(S.sent[#S.sent][2], "PARTY")
+  S.raid = true
+  slash("WOWAIRESP", "R raid text")
+  eq(S.sent[#S.sent][2], "RAID")
+end)
+
+print(passed .. " tests passed")

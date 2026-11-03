@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- macOS 16/32: icon-small.svg redrawn on a tile so the squares stay on whole pixels. -->
+  <rect x="2" y="2" width="28" height="28" rx="6.5" fill="#1c1911"/>
+  <path fill="#e2b545" d="M8 6h16a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H14l-6 5 1-5H8a4 4 0 0 1-4-4v-8a4 4 0 0 1 4-4z"/>
+  <rect x="8"  y="12" width="4" height="4" fill="#1c1911"/>
+  <rect x="14" y="12" width="4" height="4" fill="#b0392e"/>
+  <rect x="20" y="12" width="4" height="4" fill="#3d5cc4"/>
+</svg>

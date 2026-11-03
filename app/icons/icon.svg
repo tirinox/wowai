@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- WowAI: chat bubble carrying the addon's pixel strip. Full-bleed; macOS masking done by the tool. -->
+  <rect width="1024" height="1024" fill="#1c1911"/>
+  <path fill="#e2b545" d="M292 200h440a120 120 0 0 1 120 120v272a120 120 0 0 1-120 120H420l-150 116 22-116a120 120 0 0 1-120-120V320a120 120 0 0 1 120-120z"/>
+  <g transform="translate(260 404)">
+    <rect x="0"   width="104" height="104" rx="6" fill="#1c1911"/>
+    <rect x="144" width="104" height="104" rx="6" fill="#b0392e"/>
+    <rect x="288" width="104" height="104" rx="6" fill="#2f8a4b"/>
+    <rect x="432" width="104" height="104" rx="6" fill="#3d5cc4"/>
+  </g>
+</svg>

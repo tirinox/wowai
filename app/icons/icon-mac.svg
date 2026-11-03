@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- macOS: icon.svg clipped to the Big Sur+ squircle grid (824 tile, 100 margin). tauri icon does not mask. -->
+  <clipPath id="t"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  <image href="icon.svg" x="100" y="100" width="824" height="824" clip-path="url(#t)"/>
+</svg>

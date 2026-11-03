@@ -1,0 +1,9 @@
+## Interface: 11509
+# 11509 = Classic Era 1.15.9 (as in installed addons); Forever uses WowAI_Camelot.toc.
+## Title: WowAI
+## Notes: Ask an AI companion from chat: /ai <question>
+## Version: 0.1.0
+## SavedVariables: WowAIDB
+
+Codec.lua
+WowAI.lua

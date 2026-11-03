@@ -1,0 +1,9 @@
+## Interface: 16001
+# Forever reads the _Camelot suffix (GTFO, Details ship _Camelot.toc with 16001; their _Vanilla.toc is 11509 = Classic Era). Same as WowAI_Vanilla.toc.
+## Title: WowAI
+## Notes: Ask an AI companion from chat: /ai <question>
+## Version: 0.1.0
+## SavedVariables: WowAIDB
+
+Codec.lua
+WowAI.lua
