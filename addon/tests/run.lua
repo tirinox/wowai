@@ -85,13 +85,13 @@ test("/ai loud persists mode, /ai quiet restores", function()
 end)
 
 test("/ai quiet question: ctx + text, channel 0, then heartbeat; indicator sending -> sent", function()
-  S.target = "Clefthoof Bull"
+  S.target = { name = "Clefthoof Bull", level = 66, rank = "elite", type = "Beast", enemy = true, hp = 4, max = 5 }
   local n = #S.chat
   slash("WOWAI", "where is Halaa?", editBox("PARTY"))
   assert(S.chat[n + 1]:find("> where is Halaa?", 1, true), "question echoed in chat")
   local f = onScreen()
   eq(f.seq, 1); eq(f.flags, 0)
-  eq(f.payload, "ctx: TBC 2.5.6 | Mage 64 Troll | Nagrand/Halaa | target: Clefthoof Bull | name: Tirinox\nwhere is Halaa?")
+  eq(f.payload, "ctx: TBC 2.5.6 | Mage 64 Troll | Nagrand/Halaa | target: Clefthoof Bull (66 elite Beast, hostile, 80%) | name: Tirinox\nwhere is Halaa?")
   assert(status.shown, "indicator shown while sending")
   eq(S.tick(), 3.0, "last part held 3 s")
   f = onScreen()
@@ -206,7 +206,7 @@ end)
 
 test("long question: 3 parts, seq+1 each, bit 5 on all but last, then heartbeat", function()
   local seq0 = onScreen().seq
-  local ctx = C.ctx("TBC", "2.5.6", "Mage", 64, "Troll", "Nagrand", "Halaa", "Clefthoof Bull", "Tirinox")
+  local ctx = C.ctx("TBC", "2.5.6", "Mage", 64, "Troll", "Nagrand", "Halaa", "Clefthoof Bull (66 elite Beast, hostile, 80%)", "Tirinox")
   slash("WOWAIBANG", string.rep("y", 600 - #ctx), editBox("YELL"))
   local f = onScreen(); eq(f.seq, (seq0 + 1) % 256); eq(f.flags, 0x22); eq(#f.payload, 255)
   eq(S.tick(), 1.0)
@@ -261,6 +261,19 @@ test("/airesp R without raid goes to PARTY", function()
   S.raid = true
   slash("WOWAIRESP", "R raid text")
   eq(S.sent[#S.sent][2], "RAID")
+end)
+
+test("target info: player, skull level, neutral, dead, none", function()
+  S.target = { name = "Thrall", level = 64, player = true, race = "Orc", class = "Warrior", friend = true, hp = 100, max = 100 }
+  slash("WOWAI", "hi")
+  assert(onScreen().payload:find("target: Thrall (64 Orc Warrior, friendly, 100%) |", 1, true), onScreen().payload)
+  S.target = { name = "Gruul", level = -1, rank = "worldboss", type = "Giant", dead = true, hp = 0, max = 0 }
+  slash("WOWAI", "hi")
+  assert(onScreen().payload:find("target: Gruul (?? boss Giant, neutral, dead) |", 1, true), onScreen().payload)
+  S.target = nil
+  slash("WOWAI", "hi")
+  assert(onScreen().payload:find("target: - |", 1, true), onScreen().payload)
+  while #S.timers > 0 do S.tick() end
 end)
 
 print(passed .. " tests passed")

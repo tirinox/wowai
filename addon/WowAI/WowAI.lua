@@ -126,12 +126,33 @@ local function play(parts, channel)
   step()
 end
 
+-- "Clefthoof Bull (66 elite Beast, hostile, 80%)", "Thrall (64 Orc Warrior, friendly)"; nil without a target.
+local RANK = { elite = "elite", rare = "rare", rareelite = "rare elite", worldboss = "boss" }
+local function targetInfo()
+  local name = UnitName("target")
+  if not name then return nil end
+  local lvl = UnitLevel("target")
+  local d = { lvl and lvl > 0 and tostring(lvl) or "??" }
+  d[#d + 1] = RANK[UnitClassification("target") or ""]
+  if UnitIsPlayer("target") then
+    d[#d + 1] = (UnitRace("target"))
+    d[#d + 1] = (UnitClass("target"))
+  else
+    d[#d + 1] = UnitCreatureType("target")
+  end
+  local what = table.concat(d, " ")
+  local mood = UnitIsEnemy("player", "target") and "hostile" or UnitIsFriend("player", "target") and "friendly" or "neutral"
+  local hp, max = UnitHealth("target"), UnitHealthMax("target")
+  local state = UnitIsDead("target") and "dead" or (max and max > 0) and math.floor(hp * 100 / max + 0.5) .. "%" or nil
+  return string.format("%s (%s, %s%s)", name, what, mood, state and ", " .. state or "")
+end
+
 local function ctxLine()
   local game = "Vanilla"
   if WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC then game = "TBC"
   elseif WOW_PROJECT_CAMELOT and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT then game = "Forever" end
   return Codec.ctx(game, (GetBuildInfo()), (UnitClass("player")), UnitLevel("player"),
-    (UnitRace("player")), GetZoneText() or "", GetSubZoneText(), UnitName("target"), (UnitName("player")))
+    (UnitRace("player")), GetZoneText() or "", GetSubZoneText(), targetInfo(), (UnitName("player")))
 end
 
 local function ask(question, loud, editBox)

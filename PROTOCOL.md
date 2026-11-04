@@ -63,6 +63,10 @@ ctx: <game> <ver> | <Class> <level> <Race> | <Zone>/<SubZone> | target: <name> |
   (`WOW_PROJECT_CAMELOT`) или `Vanilla` (всё остальное), `<ver>` из
   `GetBuildInfo()`, например `TBC 2.5.6`.
 - Отсутствующие поля: `SubZone` пустой → `<Zone>`, нет цели → `target: -`.
+- `<name>` цели — с описанием в скобках: `Clefthoof Bull (66 elite Beast, hostile, 80%)`,
+  `Thrall (64 Orc Warrior, friendly, 100%)`, `Gruul (?? boss Giant, neutral, dead)`.
+  Уровень `??` — череп; ранг `elite`/`rare`/`rare elite`/`boss`; тип существа
+  (локализован клиентом) или раса+класс для игроков; отношение; HP % или `dead`.
   `name:` — имя персонажа (для истории в компаньоне). Парсер терпим к
   отсутствию хвостовых полей.
 - Если сообщение > 255 байт: режется на части по 255 байт, все части кроме

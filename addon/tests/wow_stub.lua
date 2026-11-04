@@ -61,12 +61,22 @@ function IsInGroup() return S.group end
 WOW_PROJECT_BURNING_CRUSADE_CLASSIC = 5
 WOW_PROJECT_ID = 5
 function GetBuildInfo() return "2.5.6", "70577", "Oct 1 2026", 20506 end
-function UnitClass() return "Mage", "MAGE", 8 end
-function UnitLevel() return 64 end
-function UnitRace() return "Troll", "Troll", 8 end
+-- S.target = { name, level, rank, type, player, race, class, enemy, friend, hp, max, dead } or nil
+local function T(unit, k, player) if unit == "player" then return player end return S.target and S.target[k] end
+function UnitClass(u) return T(u, "class", "Mage"), "MAGE", 8 end
+function UnitLevel(u) return T(u, "level", 64) end
+function UnitRace(u) return T(u, "race", "Troll"), "Troll", 8 end
+function UnitName(u) return T(u, "name", "Tirinox") end
+function UnitClassification(u) return T(u, "rank") end
+function UnitCreatureType(u) return T(u, "type") end
+function UnitIsPlayer(u) return T(u, "player", true) end
+function UnitIsEnemy(_, u) return T(u, "enemy") end
+function UnitIsFriend(_, u) return T(u, "friend") end
+function UnitHealth(u) return T(u, "hp") end
+function UnitHealthMax(u) return T(u, "max") end
+function UnitIsDead(u) return T(u, "dead") end
 function GetZoneText() return "Nagrand" end
 function GetSubZoneText() return "Halaa" end
-function UnitName(unit) if unit == "player" then return "Tirinox" end return S.target end
 
 -- A user paste into an EditBox: text lands, OnTextChanged fires with userInput = true.
 function S.paste(box, text)
