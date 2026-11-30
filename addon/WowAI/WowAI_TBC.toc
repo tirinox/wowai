@@ -2,6 +2,7 @@
 ## Title: WowAI
 ## Notes: Ask an AI companion from chat: /ai <question>
 ## Version: 0.1.0
+## IconTexture: Interface\AddOns\WowAI\icon
 ## SavedVariables: WowAIDB
 
 Codec.lua

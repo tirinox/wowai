@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs><linearGradient id="agold" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#fbe7a0"/><stop offset=".45" stop-color="#c8952f"/><stop offset="1" stop-color="#5e3f0e"/></linearGradient>
+<radialGradient id="abg" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#6a2f9a"/><stop offset="1" stop-color="#1b0930"/></radialGradient>
+<filter id="aglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter><radialGradient id="asp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#8fe3ff"/></radialGradient></defs><rect x="2" y="2" width="124" height="124" rx="12" fill="#120c06"/>
+<rect x="6" y="6" width="116" height="116" rx="9" fill="url(#abg)"/><path d="M40,28 H88 A16,16 0 0 1 104,44 V68 A16,16 0 0 1 88,84 H60 L38,102 L44,84 H40 A16,16 0 0 1 24,68 V44 A16,16 0 0 1 40,28 Z" fill="#160a28" stroke="url(#agold)" stroke-width="5" stroke-linejoin="round"/>
+<path d="M64,32 Q64,56 88,56 Q64,56 64,80 Q64,56 40,56 Q64,56 64,32 Z" fill="#7fdcff" filter="url(#aglow)" opacity=".9"/>
+<path d="M64,34 Q64,56 86,56 Q64,56 64,78 Q64,56 42,56 Q64,56 64,34 Z" fill="url(#asp)" />
+<path d="M88,32 Q88,40 96,40 Q88,40 88,48 Q88,40 80,40 Q88,40 88,32 Z" fill="#fff" /><path d="M43,64 Q43,70 49,70 Q43,70 43,76 Q43,70 37,70 Q43,70 43,64 Z" fill="#cfefff" /><rect x="9.5" y="9.5" width="109" height="109" rx="7" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="2"/>
+<rect x="6" y="6" width="116" height="116" rx="9" fill="none" stroke="url(#agold)" stroke-width="5"/></svg>
